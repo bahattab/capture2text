@@ -82,6 +82,8 @@ Options:
                                      file was processed.
                                      ${file}      : File that was processed or
                                      screen rect.
+                                     ${language}  : OCR language, also if it was
+                                     detected.
                                      Default format is "${capture}${linebreak}".
   --whitelist <characters>           Only recognize the provided characters.
                                      Example: "0123456789".
@@ -173,6 +175,7 @@ bool CommandLine::process(QCoreApplication &app)
                                           "${tab}       : Tab character.\n"
                                           "${timestamp} : Time that screen or each file was processed.\n"
                                           "${file}      : File that was processed or screen rect.\n"
+                                          "${language}  : OCR language, also if it was detected.\n"
                                           "Default format is \"${capture}${linebreak}\".",
                                           "format");
     parser.addOption(outputFormatOption);
@@ -584,7 +587,9 @@ QString CommandLine::ocrImageFile(QString img)
 
 void CommandLine::outputOcrText(QString ocrText)
 {
-    QString formattedOcrText = UtilsCommon::formatLogLine(outputFormat, ocrText, captureTimestamp, "", currentImageFile);
+    QString format = outputFormat;
+    format.replace("${language}", ocrEngine->getLang());
+    QString formattedOcrText = UtilsCommon::formatLogLine(format, ocrText, captureTimestamp, "", currentImageFile);
 
     if(outputFilePath.size() > 0)
     {

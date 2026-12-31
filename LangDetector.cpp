@@ -156,7 +156,7 @@ QStringList LangDetector::detectScripts(PIX *pixs)
     }
 
     // Script detection needs more characters than a word or two, so repeat short text
-    const int minHeight = 600;
+    const int minHeight = 1500;
     int repeat = qBound(1, minHeight / qMax(1, (int)pixs->h), 12);
     PIX *repeated = pixCreate(pixs->w, pixs->h * repeat, pixs->d);
 
@@ -269,9 +269,17 @@ void LangDetector::detect(PIX *pixs, OcrEngine &ocrEngine)
     {
         QStringList langs = getInstalledLangsOfScript(script);
 
-        if(script == "Han")
+        if(script == "Han" || script == "Japanese")
         {
-            // Simplified and Traditional have different characters, so confidence tells them apart
+            // These scripts share characters, so confidence tells their languages apart
+            langs = getInstalledLangsOfScript("Japanese") + getInstalledLangsOfScript("Han");
+
+            // The previous language wins a tie
+            if(langs.removeAll(previousLang) > 0)
+            {
+                langs.prepend(previousLang);
+            }
+
             candidates.append(langs);
         }
         else
@@ -280,9 +288,11 @@ void LangDetector::detect(PIX *pixs, OcrEngine &ocrEngine)
         }
     }
 
+    candidates.removeDuplicates();
+
     QString bestLang = previousLang;
     QString bestText;
-    int bestConfidence = -1;
+    int bestConfidence = 0;
 
     for(const QString &lang : candidates)
     {

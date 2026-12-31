@@ -5,8 +5,8 @@ clipboard, shown in a popup window, or both. It can also be translated, read alo
 
 Forked from cb4960 "[Capture2Text](https://sourceforge.net/projects/capture2text/)".
 
-This repository contains the Windows source code of Capture2Text **v4.7.1**: the original v4.6.3 plus the
-AI feature described below. See [Credits](#credits) for the origin of the code. Ready-to-run packages are on
+This repository contains the Windows source code of Capture2Text **v4.8.0**: the original v4.6.3 plus
+automatic language detection and the AI feature described below. See [Credits](#credits) for the origin of the code. Ready-to-run packages are on
 the [releases page](../../releases). The earlier macOS port, based on v4.6.2, is still available in the git
 history.
 
@@ -19,6 +19,7 @@ history.
 - Automatic capture of a line of text or a comic book speech bubble
 - Translation with Google Translate
 - Text-to-speech
+- [Automatic detection of the OCR language](#ocr-language) (new, not part of the original program)
 - [AI text processing](#ai-text-processing) (new, not part of the original program)
 - Many options: shortcuts, colors, output, text replacements and more
 - Graphical and command line versions
@@ -95,8 +96,17 @@ Windows + S. The bubble must be completely enclosed.
 
 ### OCR language
 
-Select the language of the text before you capture it: right-click the tray icon, click *OCR Language* and
-select the language. A wrong language gives garbage characters.
+Capture2Text detects the language of the text at each capture. You do not have to select it.
+
+- The detection finds the script first, such as Latin, Arabic or Cyrillic. Then it uses the language detection of
+  Windows to tell the languages of that script apart, such as English and French.
+- Short text, with fewer than 15 letters, does not show which language of a script it is. Capture2Text then keeps
+  the last language if it uses that script. The script of only one or two short words can also be wrong.
+- It works best with one language per capture, and makes a capture a little slower.
+
+To use one language only, right-click the tray icon, click *OCR Language* and select the language. This and the
+quick-access shortcuts turn the detection off. Select *Automatic* to turn it on again. A wrong language gives
+garbage characters. (The screenshot shows the original program, without *Automatic*.)
 
 ![OCR Language in the tray menu](docs/images/Tray_OCR_Language.png)
 
@@ -128,7 +138,7 @@ The key and modifiers of each shortcut. To turn off a shortcut, select *\<Unmapp
 
 ### OCR 1
 
-- **Current OCR Language**: the active OCR language. You can also select it in the tray menu.
+- **Current OCR Language**: the active OCR language, or *Automatic*. You can also select it in the tray menu.
 - **Quick-Access Languages**: the languages of the Windows + 1, 2 and 3 shortcuts.
 - **Whitelist**: the captured text contains only these characters.
 - **Blacklist**: the captured text never contains these characters.
@@ -289,13 +299,13 @@ Capture2Text_CLI.exe --show-languages
 | `-i`, `--image <file>` | Image file to read. Can be used several times |
 | `-f`, `--images-file <file>` | File with the paths of the image files, one per line |
 | `-s`, `--screen-rect <"x1 y1 x2 y2">` | Part of the screen to read |
-| `-l`, `--language <language>` | OCR language, case-sensitive. The default is `English` |
+| `-l`, `--language <language>` | OCR language, case-sensitive. The default is `English`. `Automatic` detects the language |
 | `-w`, `--show-languages` | Show the installed languages |
 | `-t`, `--vertical` | The text is vertical |
 | `-b`, `--line-breaks` | Keep the line breaks |
 | `-o`, `--output-file <file>` | Write the text to this file instead of the console |
 | `--output-file-append` | Append to the output file |
-| `--output-format <format>` | Can contain `${capture}`, `${linebreak}`, `${tab}`, `${timestamp}` and `${file}`. The default is `${capture}${linebreak}` |
+| `--output-format <format>` | Can contain `${capture}`, `${linebreak}`, `${tab}`, `${timestamp}`, `${file}` and `${language}`. The default is `${capture}${linebreak}` |
 | `--clipboard` | Copy the text to the clipboard |
 | `--whitelist <characters>` | Recognize only these characters |
 | `--blacklist <characters>` | Never recognize these characters |
@@ -311,7 +321,7 @@ Capture2Text_CLI.exe --show-languages
 
 ## Questions and problems
 
-- **The text is garbage**: select the correct OCR language.
+- **The text is garbage**: select the correct OCR language instead of *Automatic*.
 - **A language is not in the menu**: see [Additional OCR languages](#additional-ocr-languages).
 - **The tray icon is not visible**: click the *Show hidden icons* arrow. Right-click the icon to open the menu.
 - **Nothing works**: check that you have unzipped the package and that your antivirus software does not block
@@ -356,6 +366,7 @@ Adding `CONFIG+=console` builds the command line version, `Capture2Text_CLI`. It
 AI feature.
 
 The Tesseract language files (`*.traineddata`) belong in a `tessdata` folder next to the executable.
+Automatic language detection also needs `osd.traineddata` there.
 
 ## Credits
 
@@ -364,7 +375,8 @@ The Tesseract language files (`*.traineddata`) belong in a `tessdata` folder nex
   <https://sourceforge.net/projects/capture2text/>.
 - **Documentation:** the screenshots in `docs/images`, and the information about the original features, come from
   that page and from the [original website](https://capture2text.sourceforge.net/).
-- **New additions:** the features added after v4.6.3, such as the AI text processing, were added by
+- **New additions:** the features added after v4.6.3, such as the AI text processing and the automatic language
+  detection, were added by
   [@bahattab](https://github.com/bahattab). They are not part of the original project, and its author is
   not responsible for them.
 
