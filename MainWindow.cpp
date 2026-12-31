@@ -17,29 +17,27 @@ You should have received a copy of the GNU General Public License
 along with Capture2Text.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-//#include <QDesktopWidget>
+#include <QDesktopWidget>
 #include <QMessageBox>
 #include <QFutureWatcher>
 #include <QtConcurrent/QtConcurrent>
 #include <QApplication>
 #include <QMenu>
 #include <QDateTime>
-#include <QKeySequence>
 
 #include "MainWindow.h"
-//#include "CaptureBox.h"
+#include "CaptureBox.h"
 #include "OcrEngine.h"
 #include "PreProcess.h"
 #include "PostProcess.h"
 #include "UtilsImg.h"
 #include "UtilsLang.h"
 #include "Settings.h"
-#include "QHotkeyHook.h"
-//#include "KeyboardHook.h"
+#include "KeyboardHook.h"
 #include "MouseHook.h"
 #include "UtilsCommon.h"
 #include "Speech.h"
-#include "MacMouseMonitor.h"
+
 
 MainWindow::MainWindow(bool portable)
     : pendingPreviewRequest(false)
@@ -75,26 +73,16 @@ MainWindow::MainWindow(bool portable)
         }
     }
 
-    captureBox.setBackgroundColor(Settings::getCaptureBoxBackgroundColor());
-    captureBox.setBorderColor(Settings::getCaptureBoxBorderColor());
-    captureBox.setUseBackgroundColor(true);
-    connect(&captureBox, &CaptureBox::captured, this, &MainWindow::captureBoxCaptured);
-    connect(&captureBox, &CaptureBox::stoppedMoving, this, &MainWindow::captureBoxStoppedMoving);
-    connect(&captureBox, &CaptureBox::cancel, this, &MainWindow::captureBoxCancel);
-    connect(&captureBox, &CaptureBox::moved, this, &MainWindow::captureBoxMoved);
+    captureBox = nullptr;
+    createCaptureBox();
 
-    autoCaptureBox.setBorderColor(Settings::getCaptureBoxBorderColor());
-    autoCaptureBox.setUseBackgroundColor(false);
+    autoCaptureBox = nullptr;
+    createAutoCaptureBox();
 
-    previewBox.setBackgroundColor(Settings::getPreviewBackgroundColor());
-    previewBox.setBorderColor(Settings::getPreviewBorderColor());
-    previewBox.setTextColor(Settings::getPreviewTextColor());
-    previewBox.setTextFont(Settings::getPreviewTextFont());
+    previewBox = nullptr;
+    createPreviewBox();
 
-    infoBox.setBackgroundColor(Settings::getPreviewBackgroundColor());
-    infoBox.setBorderColor(Settings::getPreviewBorderColor());
-    infoBox.setTextColor(Settings::getPreviewTextColor());
-    infoBox.setTextFont(Settings::getPreviewTextFont());
+    infoBox = nullptr;
 
     connect(&watcherPreview, &QFutureWatcher<QString>::finished, this, &MainWindow::ocrPreviewComplete);
 
@@ -110,8 +98,7 @@ MainWindow::MainWindow(bool portable)
 
     connect(&translate, &Translate::translationComplete, this, &MainWindow::translationComplete);
 
-//    Qt::UniqueConnection
-    connect(&QHotkeyHook::getInstance(), &QHotkeyHook::keyPressed, this, &MainWindow::hotkeyPressed, Qt::UniqueConnection);
+    connect(&KeyboardHook::getInstance(), &KeyboardHook::keyPressed, this, &MainWindow::hotkeyPressed);
     registerHotkeys();
 
     captureTimestamp = QDateTime::currentDateTime();
@@ -120,7 +107,6 @@ MainWindow::MainWindow(bool portable)
     {
         Settings::setMiscShowWelcome(false);
         welcomeDialog.show();
-        welcomeDialog.raise();
     }
 
     Settings::setMiscVersion(QCoreApplication::applicationVersion());
@@ -128,9 +114,8 @@ MainWindow::MainWindow(bool portable)
 
 MainWindow::~MainWindow()
 {
-    QHotkeyHook::getInstance().endThread();
+    KeyboardHook::getInstance().endThread();
     MouseHook::getInstance().endThread();
-    MouseMonitor::getInstance().stopMonitor();
     delete actionSaveToClipboard;
     delete actionShowPopupWindow;
     delete actionGroupOcrLang;
@@ -138,6 +123,73 @@ MainWindow::~MainWindow()
     delete menuTrayIcon;
     delete trayIcon;
     delete ocrEngine;
+}
+
+// Note: we create a new instance of capture box each time it triggered. This is done
+// to prevent the capture box from randomly and permanently entering a state where it
+// would appear under other windows (especially waking up from sleep).
+// This note also applies for autoCaptureBox, previewBox, and infoBox.
+void MainWindow::createCaptureBox()
+{
+    if(captureBox != nullptr)
+    {
+        delete captureBox;
+    }
+
+    captureBox = new CaptureBox();
+
+    captureBox->setBackgroundColor(Settings::getCaptureBoxBackgroundColor());
+    captureBox->setBorderColor(Settings::getCaptureBoxBorderColor());
+    captureBox->setUseBackgroundColor(true);
+    connect(captureBox, &CaptureBox::captured, this, &MainWindow::captureBoxCaptured);
+    connect(captureBox, &CaptureBox::stoppedMoving, this, &MainWindow::captureBoxStoppedMoving);
+    connect(captureBox, &CaptureBox::cancel, this, &MainWindow::captureBoxCancel);
+    connect(captureBox, &CaptureBox::moved, this, &MainWindow::captureBoxMoved);
+}
+
+void MainWindow::createAutoCaptureBox()
+{
+    if(autoCaptureBox != nullptr)
+    {
+        delete autoCaptureBox;
+    }
+
+    autoCaptureBox = new CaptureBox();
+
+    autoCaptureBox->setBorderColor(Settings::getCaptureBoxBorderColor());
+    autoCaptureBox->setUseBackgroundColor(false);
+}
+
+void MainWindow::createPreviewBox()
+{
+    if(previewBox != nullptr)
+    {
+        delete previewBox;
+    }
+
+    previewBox = new Preview();
+
+    previewBox->setBackgroundColor(Settings::getPreviewBackgroundColor());
+    previewBox->setBorderColor(Settings::getPreviewBorderColor());
+    previewBox->setTextColor(Settings::getPreviewTextColor());
+    previewBox->setTextFont(Settings::getPreviewTextFont());
+}
+
+void MainWindow::createInfoBoxAndShow(QString text)
+{
+    if(infoBox != nullptr)
+    {
+        delete infoBox;
+    }
+
+    infoBox = new Preview();
+
+    infoBox->setBackgroundColor(Settings::getPreviewBackgroundColor());
+    infoBox->setBorderColor(Settings::getPreviewBorderColor());
+    infoBox->setTextColor(Settings::getPreviewTextColor());
+    infoBox->setTextFont(Settings::getPreviewTextFont());
+
+    infoBox->showInfo(text);
 }
 
 void MainWindow::captureBoxCaptured()
@@ -149,21 +201,24 @@ void MainWindow::startCaptureBox()
 {
     if(Settings::getPreviewEnabled())
     {
-        previewBox.move(QPoint(0, 0));
-        previewBox.show();
-        previewBox.raise();
+        createPreviewBox();
+        previewBox->move(QPoint(0, 0));
+        previewBox->show();
+        previewBox->raise();
     }
 
-    captureBox.startCaptureMode();
+    createCaptureBox();
+
+    captureBox->startCaptureMode();
 }
 
 void MainWindow::endCaptureBox()
 {
     captureTimestamp = QDateTime::currentDateTime();
-    previewBox.hideAndReset();
-    captureBox.endCaptureMode();
+    previewBox->hideAndReset();
+    captureBox->endCaptureMode();
 
-    QRect captureRect = captureBox.getCaptureRect();
+    QRect captureRect = captureBox->getCaptureRect();
     if(captureRect.width() <= minOcrWidth || captureRect.height() <= minOcrHeight)
     {
         return;
@@ -188,7 +243,7 @@ bool MainWindow::isOrientationVertical()
     {
         if(savedTextOrientation == "Auto")
         {
-            QRect rect = captureBox.getCaptureRect();
+            QRect rect = captureBox->getCaptureRect();
             double aspectRatio = rect.width() / (double)rect.height();
 
             if(aspectRatio < 2.0)
@@ -214,23 +269,23 @@ bool MainWindow::isOrientationVertical()
 QString MainWindow::ocrCaptureBoxArea()
 {
     bool previewEnabled = Settings::getPreviewEnabled();
-    previewEnabled &= !previewBox.isHidden();
+    previewEnabled &= !previewBox->isHidden();
 
     if(previewEnabled)
     {
-        QMetaObject::invokeMethod(&captureBox, "turnOffBackground", Qt::BlockingQueuedConnection);
+        QMetaObject::invokeMethod(captureBox, "turnOffBackground", Qt::BlockingQueuedConnection);
     }
 
-    QRect captureRect = captureBox.getCaptureRect();
+    QRect captureRect = captureBox->getCaptureRect();
     QImage image = UtilsImg::takeScreenshot(captureRect);
 
     if(previewEnabled)
     {
-        QMetaObject::invokeMethod(&captureBox, "turnOnBackground", Qt::BlockingQueuedConnection);
+        QMetaObject::invokeMethod(captureBox, "turnOnBackground", Qt::BlockingQueuedConnection);
 
         if(pendingPreviewRequest)
         {
-            return previewBox.getText();
+            return previewBox->getText();
         }
     }
 
@@ -239,7 +294,7 @@ QString MainWindow::ocrCaptureBoxArea()
         return "<Error>";
     }
 
-    if(!captureBox.isVisible() && Settings::getDebugSaveCaptureImage())
+    if(!captureBox->isVisible() && Settings::getDebugSaveCaptureImage())
     {
         image.save(getDebugImagePath("debug_capture.png"));
     }
@@ -260,10 +315,10 @@ QString MainWindow::ocrCaptureBoxArea()
     if(previewEnabled && pendingPreviewRequest)
     {
         pixDestroy(&pixs);
-        return previewBox.getText();
+        return previewBox->getText();
     }
 
-    if(!captureBox.isVisible() && Settings::getDebugSaveEnhancedImage())
+    if(!captureBox->isVisible() && Settings::getDebugSaveEnhancedImage())
     {
         QString savePath = getDebugImagePath("debug_enhanced.png");
         QByteArray byteArray = savePath.toLocal8Bit();
@@ -285,7 +340,7 @@ QString MainWindow::ocrCaptureBoxArea()
 
     if(previewEnabled && pendingPreviewRequest)
     {
-        return previewBox.getText();
+        return previewBox->getText();
     }
 
     return ocrText;
@@ -337,9 +392,8 @@ void MainWindow::performForwardTextLineCapture(QPoint pt)
         totalScreenWidth += item->geometry().width();
     }
 
-//    QDesktopWidget desktopWidget;
-//    QRect screenRect = desktopWidget.screenGeometry(pt);
-    QRect screenRect = QGuiApplication::screenAt(pt)->geometry();
+    QDesktopWidget desktopWidget;
+    QRect screenRect = desktopWidget.screenGeometry(pt);
 
     bool isVertical = false;
 
@@ -383,7 +437,7 @@ void MainWindow::performForwardTextLineCapture(QPoint pt)
     preProcess.setScaleFactor(Settings::getOcrScaleFactor());
 
     // Get the click point relative to the cropped area
-    MyPoint ptInCropRect(pt.x() - cropRect.left(), pt.y() - cropRect.top());
+    Point ptInCropRect(pt.x() - cropRect.left(), pt.y() - cropRect.top());
     PIX *inPixs = preProcess.convertImageToPix(image);
 
     PIX *pixs = preProcess.extractTextBlock(inPixs,
@@ -441,7 +495,8 @@ void MainWindow::performForwardTextLineCapture(QPoint pt)
 
     if(displayRect.width() > minOcrWidth && displayRect.height() > minOcrHeight)
     {
-        autoCaptureBox.autoCapture(displayRect);
+        createAutoCaptureBox();
+        autoCaptureBox->autoCapture(displayRect);
         ocrText = postProcess(ocrText);
         outputOcrText(ocrText);
     }
@@ -465,9 +520,8 @@ void MainWindow::performTextLineCapture(QPoint pt)
         totalScreenWidth += item->geometry().width();
     }
 
-//    QDesktopWidget desktopWidget;
-//    QRect screenRect = desktopWidget.screenGeometry(pt);
-    QRect screenRect = QGuiApplication::screenAt(pt)->geometry();
+    QDesktopWidget desktopWidget;
+    QRect screenRect = desktopWidget.screenGeometry(pt);
 
     bool isVertical = false;
 
@@ -511,17 +565,11 @@ void MainWindow::performTextLineCapture(QPoint pt)
     preProcess.setScaleFactor(Settings::getOcrScaleFactor());
 
     // Get the click point relative to the cropped area
-    MyPoint ptInCropRect(pt.x() - cropRect.left(), pt.y() - cropRect.top());
+    Point ptInCropRect(pt.x() - cropRect.left(), pt.y() - cropRect.top());
     PIX *inPixs = preProcess.convertImageToPix(image);
-//    PIX *pixs = preProcess.extractTextBlock(inPixs,
-//                                            ptInCropRect.x,
-//                                            ptInCropRect.y,
-//                                            Settings::getTextLineCaptureLookahead(),
-//                                            Settings::getTextLineCaptureLookbehind(),
-//                                            Settings::getTextLineCaptureSearchRadius());
     PIX *pixs = preProcess.extractTextBlock(inPixs,
-                                            ptInCropRect.x * 2,
-                                            ptInCropRect.y * 2,
+                                            ptInCropRect.x,
+                                            ptInCropRect.y,
                                             Settings::getTextLineCaptureLookahead(),
                                             Settings::getTextLineCaptureLookbehind(),
                                             Settings::getTextLineCaptureSearchRadius());
@@ -562,7 +610,8 @@ void MainWindow::performTextLineCapture(QPoint pt)
 
     if(displayRect.width() > minOcrWidth && displayRect.height() > minOcrHeight)
     {
-        autoCaptureBox.autoCapture(displayRect);
+        createAutoCaptureBox();
+        autoCaptureBox->autoCapture(displayRect);
         ocrText = postProcess(ocrText);
         outputOcrText(ocrText);
     }
@@ -586,9 +635,8 @@ void MainWindow::performBubbleCapture(QPoint pt)
         totalScreenWidth += item->geometry().width();
     }
 
-//    QDesktopWidget desktopWidget;
-//    QRect screenRect = desktopWidget.screenGeometry(pt);
-    QRect screenRect = QGuiApplication::screenAt(pt)->geometry();
+    QDesktopWidget desktopWidget;
+    QRect screenRect = desktopWidget.screenGeometry(pt);
     QRect cropRect;
 
     cropRect.setLeft(qMax(screenRect.x(), pt.x() - idealRectHalfWidth));
@@ -596,7 +644,7 @@ void MainWindow::performBubbleCapture(QPoint pt)
     cropRect.setRight(qMin(totalScreenWidth, pt.x() + idealRectHalfWidth));
     cropRect.setBottom(qMin(screenRect.height(), pt.y() + idealRectHalfHeight));
 
-    QImage image = UtilsImg::takeScreenshot(cropRect);;
+    QImage image = UtilsImg::takeScreenshot(cropRect);
 
     if(image.isNull())
     {
@@ -620,10 +668,9 @@ void MainWindow::performBubbleCapture(QPoint pt)
     preProcess.setRemoveFurigana(UtilsLang::languageSupportsFurigana(Settings::getOcrLang()));
     preProcess.setScaleFactor(Settings::getOcrScaleFactor());
 
-    MyPoint ptInCropRect(pt.x() - cropRect.left(), pt.y() - cropRect.top());
+    Point ptInCropRect(pt.x() - cropRect.left(), pt.y() - cropRect.top());
     PIX *inPixs = preProcess.convertImageToPix(image);
-    PIX *pixs = preProcess.extractBubbleText(inPixs, ptInCropRect.x * 2, ptInCropRect.y * 2);
-//    PIX *pixs = preProcess.extractBubbleText(inPixs, ptInCropRect.x, ptInCropRect.y);
+    PIX *pixs = preProcess.extractBubbleText(inPixs, ptInCropRect.x, ptInCropRect.y);
     pixDestroy(&inPixs);
 
     if(pixs == nullptr)
@@ -666,7 +713,8 @@ void MainWindow::performBubbleCapture(QPoint pt)
 
     if(displayRect.width() > minOcrWidth && displayRect.height() > minOcrHeight)
     {
-        autoCaptureBox.autoCapture(displayRect);
+        createAutoCaptureBox();
+        autoCaptureBox->autoCapture(displayRect);
         ocrText = postProcess(ocrText);
         outputOcrText(ocrText);
     }
@@ -680,64 +728,35 @@ void MainWindow::showDocumentation()
 void MainWindow::showAbout()
 {
     aboutDialog.show();
-    aboutDialog.raise();
 }
 
 void MainWindow::showSettingsDialog()
-{    
+{
     settingsDialog.show();
-    settingsDialog.raise();
 }
 
 void MainWindow::registerHotkeys()
 {
-//    KeyboardHook::getInstance().addHotkey(CAPTURE_BOX, Hotkey(Settings::getHotkeyCaptureBox()));
-//    KeyboardHook::getInstance().addHotkey(RE_CAPTURE_LAST, Hotkey(Settings::getHotkeyReCaptureLast()));
-//    KeyboardHook::getInstance().addHotkey(TEXTLINE_CAPTURE, Hotkey(Settings::getHotkeyTextLineCapture()));
-//    KeyboardHook::getInstance().addHotkey(FORWARD_TEXTLINE_CAPTURE, Hotkey(Settings::getHotkeyForwardTextLineCapture()));
-//    KeyboardHook::getInstance().addHotkey(BUBBLE_CAPTURE, Hotkey(Settings::getHotkeyBubbleCapture()));
-//    KeyboardHook::getInstance().addHotkey(LANG_1, Hotkey(Settings::getHotkeyLang1()));
-//    KeyboardHook::getInstance().addHotkey(LANG_2, Hotkey(Settings::getHotkeyLang2()));
-//    KeyboardHook::getInstance().addHotkey(LANG_3, Hotkey(Settings::getHotkeyLang3()));
-//    KeyboardHook::getInstance().addHotkey(TEXT_ORIENTATION, Hotkey(Settings::getHotkeyTextOrientation()));
-//    KeyboardHook::getInstance().addHotkey(ENABLE_WHITELIST, Hotkey(Settings::getHotkeyWhitelist()));
-//    KeyboardHook::getInstance().addHotkey(ENABLE_BLACKLIST, Hotkey(Settings::getHotkeyBlacklist()));
-
-    QHotkeyHook::getInstance().addHotkey(CAPTURE_BOX, Settings::getHotkeyCaptureBox());
-    QHotkeyHook::getInstance().addHotkey(RE_CAPTURE_LAST, Settings::getHotkeyReCaptureLast());
-    QHotkeyHook::getInstance().addHotkey(TEXTLINE_CAPTURE, Settings::getHotkeyTextLineCapture());
-    QHotkeyHook::getInstance().addHotkey(FORWARD_TEXTLINE_CAPTURE, Settings::getHotkeyForwardTextLineCapture());
-    QHotkeyHook::getInstance().addHotkey(BUBBLE_CAPTURE, Settings::getHotkeyBubbleCapture());
-    QHotkeyHook::getInstance().addHotkey(LANG_1, Settings::getHotkeyLang1());
-    QHotkeyHook::getInstance().addHotkey(LANG_2, Settings::getHotkeyLang2());
-    QHotkeyHook::getInstance().addHotkey(LANG_3, Settings::getHotkeyLang3());
-    QHotkeyHook::getInstance().addHotkey(TEXT_ORIENTATION, Settings::getHotkeyTextOrientation());
-    QHotkeyHook::getInstance().addHotkey(ENABLE_WHITELIST, Settings::getHotkeyWhitelist());
-    QHotkeyHook::getInstance().addHotkey(ENABLE_BLACKLIST, Settings::getHotkeyBlacklist());
+    KeyboardHook::getInstance().addHotkey(CAPTURE_BOX, Hotkey(Settings::getHotkeyCaptureBox()));
+    KeyboardHook::getInstance().addHotkey(RE_CAPTURE_LAST, Hotkey(Settings::getHotkeyReCaptureLast()));
+    KeyboardHook::getInstance().addHotkey(TEXTLINE_CAPTURE, Hotkey(Settings::getHotkeyTextLineCapture()));
+    KeyboardHook::getInstance().addHotkey(FORWARD_TEXTLINE_CAPTURE, Hotkey(Settings::getHotkeyForwardTextLineCapture()));
+    KeyboardHook::getInstance().addHotkey(BUBBLE_CAPTURE, Hotkey(Settings::getHotkeyBubbleCapture()));
+    KeyboardHook::getInstance().addHotkey(LANG_1, Hotkey(Settings::getHotkeyLang1()));
+    KeyboardHook::getInstance().addHotkey(LANG_2, Hotkey(Settings::getHotkeyLang2()));
+    KeyboardHook::getInstance().addHotkey(LANG_3, Hotkey(Settings::getHotkeyLang3()));
+    KeyboardHook::getInstance().addHotkey(TEXT_ORIENTATION, Hotkey(Settings::getHotkeyTextOrientation()));
+    KeyboardHook::getInstance().addHotkey(ENABLE_WHITELIST, Hotkey(Settings::getHotkeyWhitelist()));
+    KeyboardHook::getInstance().addHotkey(ENABLE_BLACKLIST, Hotkey(Settings::getHotkeyBlacklist()));
 }
 
 void MainWindow::settingsAccepted()
 {
     registerHotkeys();
 
-    captureBox.setBackgroundColor(Settings::getCaptureBoxBackgroundColor());
-    captureBox.setBorderColor(Settings::getCaptureBoxBorderColor());
-
-    autoCaptureBox.setBorderColor(Settings::getCaptureBoxBorderColor());
-
     setOcrLang(Settings::getOcrLang());
 
     checkCurrentTextOrientationInMenu();
-
-    previewBox.setBackgroundColor(Settings::getPreviewBackgroundColor());
-    previewBox.setBorderColor(Settings::getPreviewBorderColor());
-    previewBox.setTextColor(Settings::getPreviewTextColor());
-    previewBox.setTextFont(Settings::getPreviewTextFont());
-
-    infoBox.setBackgroundColor(Settings::getPreviewBackgroundColor());
-    infoBox.setBorderColor(Settings::getPreviewBorderColor());
-    infoBox.setTextColor(Settings::getPreviewTextColor());
-    infoBox.setTextFont(Settings::getPreviewTextFont());
 
     actionSaveToClipboard->setChecked(Settings::getOutputClipboard());
     actionShowPopupWindow->setChecked(Settings::getOutputShowPopup());
@@ -767,6 +786,7 @@ void MainWindow::setOcrLang(QString lang)
     }
 
     Settings::setOcrLang(lang);
+    updateTrayIconToolTip();
     QtConcurrent::run(ocrEngine, &OcrEngine::setLang, lang);
 }
 
@@ -781,51 +801,49 @@ void MainWindow::captureBoxMoved()
 
     QString savedPreviewPos = Settings::getPreviewPosition();
     QPoint pt(0, 0);
-    int previewBoxHeight = previewBox.getBoxHeight();
+    int previewBoxHeight = previewBox->getBoxHeight();
 
     if(savedPreviewPos == "Dynamic - Top Left")
     {
-        pt = captureBox.getCaptureRect().topLeft();
+        pt = captureBox->getCaptureRect().topLeft();
         pt -= QPoint(0, previewBoxHeight + gap);
     }
     else if(savedPreviewPos == "Dynamic - Bottom Left")
     {
-        pt = captureBox.getCaptureRect().bottomLeft();
+        pt = captureBox->getCaptureRect().bottomLeft();
         pt += QPoint(0, gap);
     }
     else if(savedPreviewPos == "Dynamic - Right Edge Top")
     {
-        pt = captureBox.getCaptureRect().topRight();
+        pt = captureBox->getCaptureRect().topRight();
         pt += QPoint(gap, 0);
     }
     else if(savedPreviewPos == "Dynamic - Right Edge Bottom")
     {
-        pt = captureBox.getCaptureRect().bottomRight();
+        pt = captureBox->getCaptureRect().bottomRight();
         pt += QPoint(gap, -previewBoxHeight);
     }
     else if(savedPreviewPos == "Dynamic - Right Edge Center")
     {
-        pt = QPoint(captureBox.getCaptureRect().right() + gap,
-                    captureBox.getCaptureRect().center().y() - previewBoxHeight / 2);
+        pt = QPoint(captureBox->getCaptureRect().right() + gap,
+                    captureBox->getCaptureRect().center().y() - previewBoxHeight / 2);
     }
     else if(savedPreviewPos == "Fixed - Bottom Left")
     {
-//        pt = QApplication::desktop()->availableGeometry().bottomLeft();
-        pt = QApplication::screens()[QApplication::desktop()->screenNumber()]->availableGeometry().bottomLeft();
+        pt = QApplication::desktop()->availableGeometry().bottomLeft();
         pt -= QPoint(0, previewBoxHeight);
     }
     else // Fixed - Top Left
     {
-        pt = QApplication::screens()[QApplication::desktop()->screenNumber()]->availableGeometry().topLeft();
-//        pt = QApplication::desktop()->availableGeometry().topLeft();
+        pt = QApplication::desktop()->availableGeometry().topLeft();
     }
 
-    previewBox.move(pt);
+    previewBox->move(pt);
 }
 
 void MainWindow::ocrPreviewComplete()
 {
-    if(!Settings::getPreviewEnabled() || previewBox.isHidden())
+    if(!Settings::getPreviewEnabled() || previewBox->isHidden())
     {
         return;
     }
@@ -833,8 +851,8 @@ void MainWindow::ocrPreviewComplete()
     QString ocrText = watcherPreview.result();
     ocrText = postProcess(ocrText, true);
 
-    previewBox.setText(ocrText);
-    previewBox.update();
+    previewBox->setText(ocrText);
+    previewBox->update();
 
     if(pendingPreviewRequest)
     {
@@ -852,7 +870,7 @@ void MainWindow::captureBoxStoppedMoving()
         return;
     }
 
-    QRect captureRect = captureBox.getCaptureRect();
+    QRect captureRect = captureBox->getCaptureRect();
     if(captureRect.width() <= minOcrWidth || captureRect.height() <= minOcrHeight)
     {
         return;
@@ -876,7 +894,7 @@ void MainWindow::captureBoxStoppedMoving()
 
 void MainWindow::captureBoxCancel()
 {
-    previewBox.hideAndReset();
+    previewBox->hideAndReset();
 }
 
 void MainWindow::selectLangFromMenu()
@@ -888,17 +906,20 @@ void MainWindow::selectLangFromMenu()
 
 void MainWindow::selectTextOrientationAutoFromMenu()
 {
-    Settings::setOcrTextOrientation("Auto");
+    setTextOrientation("Auto");
+    updateTrayIconToolTip();
 }
 
 void MainWindow::selectTextOrientationHorizontalFromMenu()
 {
-    Settings::setOcrTextOrientation("Horizontal");
+    setTextOrientation("Horizontal");
+    updateTrayIconToolTip();
 }
 
 void MainWindow::selectTextOrientationVerticalAutoFromMenu()
 {
-    Settings::setOcrTextOrientation("Vertical");
+    setTextOrientation("Vertical");
+    updateTrayIconToolTip();
 }
 
 QString MainWindow::postProcess(QString text, bool forceRemoveLineBreaks)
@@ -912,7 +933,7 @@ QString MainWindow::postProcess(QString text, bool forceRemoveLineBreaks)
     if(Settings::getDebugPrependCoords())
     {
         int x1, y1, x2, y2;
-        captureBox.getCaptureRect().getCoords(&x1, &y1, &x2, &y2);
+        captureBox->getCaptureRect().getCoords(&x1, &y1, &x2, &y2);
         text = QString("(%1 %2 %3 %4) ").arg(x1).arg(y1).arg(x2).arg(y2) + text;
     }
 
@@ -1023,7 +1044,7 @@ void MainWindow::hotkeyPressed(int id)
     }
     else if(id == CAPTURE_BOX)
     {
-        if(captureBox.isVisible())
+        if(captureBox->isVisible())
         {
             endCaptureBox();
         }
@@ -1043,11 +1064,11 @@ void MainWindow::hotkeyPressed(int id)
         if(OcrEngine::isLangInstalled(lang))
         {
             setOcrLang(lang);
-            infoBox.showInfo(lang);
+            createInfoBoxAndShow(lang);
         }
         else
         {
-            infoBox.showInfo(lang + " is not installed!");
+            createInfoBoxAndShow(lang + " is not installed!");
         }
     }
     else if(id == LANG_2)
@@ -1057,11 +1078,11 @@ void MainWindow::hotkeyPressed(int id)
         if(OcrEngine::isLangInstalled(lang))
         {
             setOcrLang(lang);
-            infoBox.showInfo(lang);
+            createInfoBoxAndShow(lang);
         }
         else
         {
-            infoBox.showInfo(lang + " is not installed!");
+            createInfoBoxAndShow(lang + " is not installed!");
         }
     }
     else if(id == LANG_3)
@@ -1071,30 +1092,30 @@ void MainWindow::hotkeyPressed(int id)
         if(OcrEngine::isLangInstalled(lang))
         {
             setOcrLang(lang);
-            infoBox.showInfo(lang);
+            createInfoBoxAndShow(lang);
         }
         else
         {
-            infoBox.showInfo(lang + " is not installed!");
+            createInfoBoxAndShow(lang + " is not installed!");
         }
     }
     else if(id == TEXT_ORIENTATION)
     {
         if(Settings::getOcrTextOrientation() == "Auto")
         {
-            Settings::setOcrTextOrientation("Horizontal");
+            setTextOrientation("Horizontal");
         }
         else if(Settings::getOcrTextOrientation() == "Horizontal")
         {
-            Settings::setOcrTextOrientation("Vertical");
+            setTextOrientation("Vertical");
         }
         else
         {
-            Settings::setOcrTextOrientation("Auto");
+            setTextOrientation("Auto");
         }
 
         checkCurrentTextOrientationInMenu();
-        infoBox.showInfo(Settings::getOcrTextOrientation());
+        createInfoBoxAndShow(Settings::getOcrTextOrientation());
     }
     else if(id == BUBBLE_CAPTURE)
     {
@@ -1108,13 +1129,13 @@ void MainWindow::hotkeyPressed(int id)
     {
         bool enabled = !Settings::getOcrEnableWhitelist();
         Settings::setOcrEnableWhitelist(enabled);
-        infoBox.showInfo(enabled ? "Whitelist Enabled": "Whitelist Disabled");
+        createInfoBoxAndShow(enabled ? "Whitelist Enabled": "Whitelist Disabled");
     }
     else if(id == ENABLE_BLACKLIST)
     {
         bool enabled = !Settings::getOcrEnableBlacklist();
         Settings::setOcrEnableBlacklist(enabled);
-        infoBox.showInfo(enabled ? "Blacklist Enabled": "Blacklist Disabled");
+        createInfoBoxAndShow(enabled ? "Blacklist Enabled": "Blacklist Disabled");
     }
 }
 
@@ -1125,6 +1146,29 @@ void MainWindow::checkCurrentTextOrientationInMenu()
         action->setChecked(action->text() == Settings::getOcrTextOrientation());
     }
 }
+
+void MainWindow::setTextOrientation(QString orientation)
+{
+    Settings::setOcrTextOrientation(orientation);
+    updateTrayIconToolTip();
+}
+
+void MainWindow::updateTrayIconToolTip()
+{
+    QString curLang = Settings::getOcrLang();
+    QString toolTipText = "Capture2Text - " + curLang;
+
+    if(UtilsLang::languageSupportsVerticalOrientation(curLang))
+    {
+        toolTipText += " - " + Settings::getOcrTextOrientation();
+    }
+
+    if(trayIcon != nullptr)
+    {
+        trayIcon->setToolTip(toolTipText);
+    }
+}
+
 
 void MainWindow::createTrayMenu()
 {
@@ -1255,5 +1299,8 @@ void MainWindow::createTrayMenu()
     trayIcon = new QSystemTrayIcon(this);
     trayIcon->setIcon(QIcon(":/img/img/Logo.png"));
     trayIcon->setContextMenu(menuTrayIcon);
+    updateTrayIconToolTip();
     trayIcon->show();
 }
+
+

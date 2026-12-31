@@ -18,40 +18,24 @@ along with Capture2Text.  If not, see <http://www.gnu.org/licenses/>.
 */
 
 #include <QTextToSpeech>
-#include <QKeySequence>
-#include <QStandardPaths>
 
 #include "Settings.h"
 #include "PostProcess.h"
 
-QSettings *Settings::settings = new QSettings(QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + "/" + "config.ini", QSettings::IniFormat);
-
 const QColor Settings::defaultCaptureBoxBackgroundColor(0, 128, 255, 60);
 const QColor Settings::defaultCaptureBoxBorderColor(0, 128, 255, 255);
 
-//const QString Settings::defaultHotkeyCaptureBox("Win+Q");
-//const QString Settings::defaultHotkeyReCaptureLast("Win+R");
-//const QString Settings::defaultHotkeyTextLineCapture("Win+E");
-//const QString Settings::defaultHotkeyForwardTextLineCapture("Win+W");
-//const QString Settings::defaultHotkeyBubbleCapture("Win+S");
-//const QString Settings::defaultHotkeyLang1("Win+1");
-//const QString Settings::defaultHotkeyLang2("Win+2");
-//const QString Settings::defaultHotkeyLang3("Win+3");
-//const QString Settings::defaultHotkeyTextOrientation("Win+O");
-//const QString Settings::defaultHotkeyWhitelist("Win+<Unmapped>");
-//const QString Settings::defaultHotkeyBlacklist("Win+<Unmapped>");
-
-const QString Settings::defaultHotkeyCaptureBox("Alt+Q");
-const QString Settings::defaultHotkeyReCaptureLast("Alt+R");
-const QString Settings::defaultHotkeyTextLineCapture("Alt+E");
-const QString Settings::defaultHotkeyForwardTextLineCapture("Alt+W");
-const QString Settings::defaultHotkeyBubbleCapture("Alt+S");
-const QString Settings::defaultHotkeyLang1("Alt+1");
-const QString Settings::defaultHotkeyLang2("Alt+2");
-const QString Settings::defaultHotkeyLang3("Alt+3");
-const QString Settings::defaultHotkeyTextOrientation("Alt+O");
-const QString Settings::defaultHotkeyWhitelist("Alt+[");
-const QString Settings::defaultHotkeyBlacklist("Alt+]");
+const QString Settings::defaultHotkeyCaptureBox("Win+Q");
+const QString Settings::defaultHotkeyReCaptureLast("Win+R");
+const QString Settings::defaultHotkeyTextLineCapture("Win+E");
+const QString Settings::defaultHotkeyForwardTextLineCapture("Win+W");
+const QString Settings::defaultHotkeyBubbleCapture("Win+S");
+const QString Settings::defaultHotkeyLang1("Win+1");
+const QString Settings::defaultHotkeyLang2("Win+2");
+const QString Settings::defaultHotkeyLang3("Win+3");
+const QString Settings::defaultHotkeyTextOrientation("Win+O");
+const QString Settings::defaultHotkeyWhitelist("Win+<Unmapped>");
+const QString Settings::defaultHotkeyBlacklist("Win+<Unmapped>");
 
 const QString Settings::defaultOcrLang("English");
 const QString Settings::defaultOcrQuickAccessLang1("English");
@@ -63,7 +47,6 @@ const QString Settings::defaultOcrTesseractConfigFile("");
 const QString Settings::defaultOcrWhitelist("");
 const QString Settings::defaultOcrBlacklist("");
 const double Settings::defaultOcrScaleFactor(3.5);
-//const double Settings::defaultOcrScaleFactor(1.);
 
 const QString Settings::defaultOutputLogFile("");
 const QString Settings::defaultOutputLogFormat("${capture}${linebreak}");
@@ -112,12 +95,12 @@ QList<Replacement> Settings::getOcrReplacementList(QString lang)
         defaultValue = PostProcess::replacementListToStr(defaultJapaneseList);
     }
 
-    return PostProcess::strToReplacementList(settings->value("Replacement/" + lang, defaultValue).toString());
+    return PostProcess::strToReplacementList(QSettings().value("Replacement/" + lang, defaultValue).toString());
 }
 
 void Settings::setOcrReplacementList(QString lang, QList<Replacement> value)
 {
-    settings->setValue("Replacement/" + lang, PostProcess::replacementListToStr(value));
+    QSettings().setValue("Replacement/" + lang, PostProcess::replacementListToStr(value));
 }
 
 QString Settings::getTranslateLang(QString ocrLang)
@@ -129,20 +112,20 @@ QString Settings::getTranslateLang(QString ocrLang)
         defaultValue = "German";
     }
 
-    return settings->value("Translate/" + ocrLang, defaultValue).toString();
+    return QSettings().value("Translate/" + ocrLang, defaultValue).toString();
 }
 
 void Settings::setTranslateLang(QString ocrLang, QString translateLang)
 {
-    settings->setValue("Translate/" + ocrLang, translateLang);
+    QSettings().setValue("Translate/" + ocrLang, translateLang);
 }
 
 void Settings::getSpeechInfo(QString ocrLang, QString &locale, QString &voice, int &rate, int &pitch)
 {
-    locale = settings->value("Speech/" + ocrLang + "/Locale", "<Init>").toString();
-    voice = settings->value("Speech/" + ocrLang + "/Voice", "<Init>").toString();
-    rate = settings->value("Speech/" + ocrLang + "/Rate", defaultSpeechRate).toInt();
-    pitch = settings->value("Speech/" + ocrLang + "/Pitch", defaultSpeechPitch).toInt();
+    locale = QSettings().value("Speech/" + ocrLang + "/Locale", "<Init>").toString();
+    voice = QSettings().value("Speech/" + ocrLang + "/Voice", "<Init>").toString();
+    rate = QSettings().value("Speech/" + ocrLang + "/Rate", defaultSpeechRate).toInt();
+    pitch = QSettings().value("Speech/" + ocrLang + "/Pitch", defaultSpeechPitch).toInt();
 
     if(voice == "<Init>")
     {
@@ -179,10 +162,10 @@ void Settings::getSpeechInfo(QString ocrLang, QString &locale, QString &voice, i
 
 void Settings::setSpeechInfo(QString ocrLang, QString locale, QString voice, int rate, int pitch)
 {
-    settings->setValue("Speech/" + ocrLang + "/Locale", locale);
-    settings->setValue("Speech/" + ocrLang + "/Voice", voice);
-    settings->setValue("Speech/" + ocrLang + "/Rate", rate);
-    settings->setValue("Speech/" + ocrLang + "/Pitch", pitch);
+    QSettings().setValue("Speech/" + ocrLang + "/Locale", locale);
+    QSettings().setValue("Speech/" + ocrLang + "/Voice", voice);
+    QSettings().setValue("Speech/" + ocrLang + "/Rate", rate);
+    QSettings().setValue("Speech/" + ocrLang + "/Pitch", pitch);
 }
 
 QString Settings::separatorToStr(QString separator)

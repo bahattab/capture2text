@@ -20,7 +20,6 @@ along with Capture2Text.  If not, see <http://www.gnu.org/licenses/>.
 #include <QBuffer>
 #include <QDebug>
 #include <QtGlobal>
-#include "opencv2/opencv.hpp"
 #include "PreProcess.h"
 #include "BoundingTextRect.h"
 #include "Furigana.h"
@@ -31,53 +30,6 @@ PreProcess::PreProcess()
 {
 
 }
-
-Pix *mat8ToPix(cv::Mat *mat8)
-{
-    Pix *pixd = pixCreate(mat8->size().width, mat8->size().height, 8);
-    for(int y=0; y<mat8->rows; y++) {
-        for(int x=0; x<mat8->cols; x++) {
-            pixSetPixel(pixd, x, y, (l_uint32) mat8->at<uchar>(y,x));
-        }
-    }
-    return pixd;
-}
-
-cv::Mat pix8ToMat(Pix *pix8)
-{
-    cv::Mat mat(cv::Size(pix8->w, pix8->h), CV_8UC1);
-    uint32_t *line = pix8->data;
-    for (uint32_t y = 0; y < pix8->h; ++y) {
-        for (uint32_t x = 0; x < pix8->w; ++x) {
-            mat.at<uchar>(y, x) = GET_DATA_BYTE(line, x);
-        }
-        line += pix8->wpl;
-    }
-    return mat;
-}
-
-//std::string type2str(int type) {
-//  std::string r;
-
-//  uchar depth = type & CV_MAT_DEPTH_MASK;
-//  uchar chans = 1 + (type >> CV_CN_SHIFT);
-
-//  switch ( depth ) {
-//    case CV_8U:  r = "8U"; break;
-//    case CV_8S:  r = "8S"; break;
-//    case CV_16U: r = "16U"; break;
-//    case CV_16S: r = "16S"; break;
-//    case CV_32S: r = "32S"; break;
-//    case CV_32F: r = "32F"; break;
-//    case CV_64F: r = "64F"; break;
-//    default:     r = "User"; break;
-//  }
-
-//  r += "C";
-//  r += (chans+'0');
-
-//  return r;
-//}
 
 QRect PreProcess::getBoundingRect() const
 {
@@ -150,9 +102,7 @@ void PreProcess::debugImg(QString filename, PIX *pixs)
     if(debug)
     {
         debugImgCount++;
-//        QString file = QString("G:\\Temp\\Temp\\c2t_debug\\%1_%2")
-//                .arg(debugImgCount, 2, 10, QChar('0')).arg(filename);
-        QString file = QString("/Users/chenyongjin/Downloads/tmp/debug/%1_%2")
+        QString file = QString("G:\\Temp\\Temp\\c2t_debug\\%1_%2")
                 .arg(debugImgCount, 2, 10, QChar('0')).arg(filename);
         QByteArray ba = file.toLocal8Bit();
         pixWriteImpliedFormat(ba.constData(), pixs, 0, 0);
@@ -225,7 +175,6 @@ PIX *PreProcess::makeGray(PIX *pixs)
         debugMsg("makeGray: failed!");
         return nullptr;
     }
-    debugImg("gray.png", pixGray);
 
     return pixGray;
 }
@@ -242,7 +191,7 @@ PIX *PreProcess::scale(PIX *pixs)
         return nullptr;
     }
 
-//    debugImg("scale.png", scaled_pixs);
+    debugImg("scale.png", scaled_pixs);
 
     return scaled_pixs;
 }
@@ -297,6 +246,8 @@ PIX *PreProcess::binarize(PIX *pixs)
     }
 #endif
 
+    debugImg("binarize.png", binarize_pixs);
+
     return binarize_pixs;
 }
 
@@ -331,68 +282,30 @@ PIX *PreProcess::scaleUnsharpBinarize(PIX *pixs)
         return nullptr;
     }
 
-    debugImg("binarize.png", binarize_pixs);
-
     return binarize_pixs;
 }
 
 // Be sure to call pixDestroy() on the returned PIX pointer to avoid memory leak.
-//PIX *PreProcess::deskew(PIX *pixs)
-//{
-//#if 0
-//    l_float32 angle;
-//    l_float32 conf;
-//    PIX *pixDeskew = pixFindSkewAndDeskew(pixs, 0, &angle, &conf);
-//    qDebug() << "Angle: " << angle << " Conf: " << conf;
-//#else
-//    PIX *pixDeskew = pixFindSkewAndDeskew(pixs, 0, nullptr, nullptr);
-//#endif
-
-//    if (pixDeskew == nullptr)
-//    {
-//        debugMsg("deskew: failed!");
-//        return nullptr;
-//    }
-
-//    debugImg("deskew.png", pixDeskew);
-
-//    return pixDeskew;
-//}
-
 PIX *PreProcess::deskew(PIX *pixs)
 {
-    cv::Mat img = pix8ToMat(pixConvert1To8(NULL, pixs, 255, 0));
-    cv::threshold(img, img, 225, 255, cv::THRESH_BINARY);
-    cv::bitwise_not(img, img);
+#if 0
+    l_float32 angle;
+    l_float32 conf;
+    PIX *pixDeskew = pixFindSkewAndDeskew(pixs, 0, &angle, &conf);
+    qDebug() << "Angle: " << angle << " Conf: " << conf;
+#else
+    PIX *pixDeskew = pixFindSkewAndDeskew(pixs, 0, nullptr, nullptr);
+#endif
 
-    std::vector<std::vector<cv::Point>> contours;
-    findContours(img, contours, cv::RETR_TREE,cv::CHAIN_APPROX_SIMPLE);
-
-    // Invert colors
-    std::vector<cv::Point> points;
-    cv::Mat_<uchar>::iterator it = img.begin<uchar>();
-    cv::Mat_<uchar>::iterator end = img.end<uchar>();
-    for (; it != end; ++it)
-      if (*it)
-        points.push_back(it.pos());
-    cv::RotatedRect box = minAreaRect(cv::Mat(points));
-    double angle = box.angle;
-    if (angle < -45.)
-      angle += 90.;
-
-    if (abs(angle) > 5) {
-        qDebug() << "angle" << angle;
-        cv::Mat rot_mat = cv::getRotationMatrix2D(box.center, angle, 1);
-        cv::Mat rotated;
-        cv::warpAffine(img, rotated, rot_mat, img.size(), cv::INTER_CUBIC);
-        cv::bitwise_not(rotated, rotated);
-
-        PIX* pixDeskew = binarize(mat8ToPix(&rotated));
-        debugImg("deskew.png", pixDeskew);
-        return pixDeskew;
+    if (pixDeskew == nullptr)
+    {
+        debugMsg("deskew: failed!");
+        return nullptr;
     }
-    debugImg("deskew.png", pixs);
-    return pixClone(pixs);
+
+    debugImg("deskew.png", pixDeskew);
+
+    return pixDeskew;
 }
 
 // pixs must be 1 bpp.
@@ -420,8 +333,7 @@ PIX *PreProcess::addBorder(PIX *pixs)
 PIX *PreProcess::removeNoise(PIX *pixs)
 {
     //int minBlobSize = (int)(1.86 * scaleFactor);
-//    int minBlobSize = 3;
-    int minBlobSize = 6;
+    int minBlobSize = 3;
 
     // Remove noise if both dimensions are less than minBlobSize (yes, L_SELECT_IF_EITHER is correct here).
     PIX *denoisePixs1 = pixSelectBySize(pixs, minBlobSize, minBlobSize, 8,
@@ -433,8 +345,7 @@ PIX *PreProcess::removeNoise(PIX *pixs)
         return nullptr;
     }
 
-    debugImg("denoisePixs.png", denoisePixs1);
-//    debugImg("denoisePixs1.png", denoisePixs1);
+    debugImg("denoisePixs1.png", denoisePixs1);
 
     return denoisePixs1;
 
@@ -461,7 +372,7 @@ PIX *PreProcess::removeNoise(PIX *pixs)
 // pixs must be 1 bpp.
 PIX *PreProcess::eraseFurigana(PIX *pixs)
 {
-//    PIX *denoisePixs = nullptr;
+    PIX *denoisePixs = nullptr;
     bool status = true;
 
     if(removeFurigana)
@@ -478,7 +389,7 @@ PIX *PreProcess::eraseFurigana(PIX *pixs)
         if(status)
         {
             debugImg("eraseFurigana.png", pixs);
-//            denoisePixs = removeNoise(pixs);
+            denoisePixs = removeNoise(pixs);
         }
         else
         {
@@ -486,13 +397,12 @@ PIX *PreProcess::eraseFurigana(PIX *pixs)
             return nullptr;
         }
     }
-//    else
-//    {
-//        denoisePixs = pixClone(pixs);
-//    }
-    return pixClone(pixs);
+    else
+    {
+        denoisePixs = pixClone(pixs);
+    }
 
-//    return denoisePixs;
+    return denoisePixs;
 }
 
 
@@ -510,8 +420,6 @@ PIX *PreProcess::processImage(PIX *pixs, bool performDeskew, bool trim)
 
     debugImgCount = 0;
 
-    debugImg("original.png", pixs);
-
     // Convert to grayscale
     PIX *pixGray = makeGray(pixs);
 
@@ -520,39 +428,38 @@ PIX *PreProcess::processImage(PIX *pixs, bool performDeskew, bool trim)
         return nullptr;
     }
 
-//    // Binarize for negate determination
-//    PIX *binarizeForNegPixs = binarize(pixGray);
+    // Binarize for negate determination
+    PIX *binarizeForNegPixs = binarize(pixGray);
 
-//    if (binarizeForNegPixs == nullptr)
-//    {
-//        return nullptr;
-//    }
+    if (binarizeForNegPixs == nullptr)
+    {
+        return nullptr;
+    }
 
-//    float pixelAvg = 0.0f;
+    float pixelAvg = 0.0f;
 
-//    // Get the average intensity of the border pixels,
-//    // with average of 0.0 being completely white and 1.0 being completely black.
-//    // Top, bottom, left, right.
-//    pixelAvg  = pixAverageOnLine(binarizeForNegPixs, 0, 0, binarizeForNegPixs->w - 1, 0, 1);
-//    pixelAvg += pixAverageOnLine(binarizeForNegPixs, 0, binarizeForNegPixs->h - 1, binarizeForNegPixs->w - 1, binarizeForNegPixs->h - 1, 1);
-//    pixelAvg += pixAverageOnLine(binarizeForNegPixs, 0, 0, 0, binarizeForNegPixs->h - 1, 1);
-//    pixelAvg += pixAverageOnLine(binarizeForNegPixs, binarizeForNegPixs->w - 1, 0, binarizeForNegPixs->w - 1, binarizeForNegPixs->h - 1, 1);
-//    pixelAvg /= 4.0f;
+    // Get the average intensity of the border pixels,
+    // with average of 0.0 being completely white and 1.0 being completely black.
+    // Top, bottom, left, right.
+    pixelAvg  = pixAverageOnLine(binarizeForNegPixs, 0, 0, binarizeForNegPixs->w - 1, 0, 1);
+    pixelAvg += pixAverageOnLine(binarizeForNegPixs, 0, binarizeForNegPixs->h - 1, binarizeForNegPixs->w - 1, binarizeForNegPixs->h - 1, 1);
+    pixelAvg += pixAverageOnLine(binarizeForNegPixs, 0, 0, 0, binarizeForNegPixs->h - 1, 1);
+    pixelAvg += pixAverageOnLine(binarizeForNegPixs, binarizeForNegPixs->w - 1, 0, binarizeForNegPixs->w - 1, binarizeForNegPixs->h - 1, 1);
+    pixelAvg /= 4.0f;
 
-//    debugImg("binarizeForNeg.png", binarizeForNegPixs);
-//    pixDestroy(&binarizeForNegPixs);
+    pixDestroy(&binarizeForNegPixs);
 
-//    // If background is dark
-//    if (pixelAvg > darkBgThreshold)
-//    {
-//        // Negate image (yes, input and output can be the same PIX)
-//        pixInvert(pixGray, pixGray);
+    // If background is dark
+    if (pixelAvg > darkBgThreshold)
+    {
+        // Negate image (yes, input and output can be the same PIX)
+        pixInvert(pixGray, pixGray);
 
-//        if (pixGray == nullptr)
-//        {
-//            return nullptr;
-//        }
-//    }
+        if (pixGray == nullptr)
+        {
+            return nullptr;
+        }
+    }
 
     // Scale, Unsharp Mask, Binarize
     PIX *pixBinarize = scaleUnsharpBinarize(pixGray);
@@ -563,65 +470,22 @@ PIX *PreProcess::processImage(PIX *pixs, bool performDeskew, bool trim)
         return nullptr;
     }
 
-    float pixelAvg = 0.0f;
-
-    // Get the average intensity of the border pixels,
-    // with average of 0.0 being completely white and 1.0 being completely black.
-    // Top, bottom, left, right.
-    pixelAvg  = pixAverageOnLine(pixBinarize, 0, 0, pixBinarize->w - 1, 0, 1);
-    pixelAvg += pixAverageOnLine(pixBinarize, 0, pixBinarize->h - 1, pixBinarize->w - 1, pixBinarize->h - 1, 1);
-    pixelAvg += pixAverageOnLine(pixBinarize, 0, 0, 0, pixBinarize->h - 1, 1);
-    pixelAvg += pixAverageOnLine(pixBinarize, pixBinarize->w - 1, 0, pixBinarize->w - 1, pixBinarize->h - 1, 1);
-    pixelAvg /= 4.0f;
-
-    // If background is dark
-    if (pixelAvg > darkBgThreshold)
-    {
-        // Negate image (yes, input and output can be the same PIX)
-        pixInvert(pixBinarize, pixBinarize);
-
-        if (pixBinarize == nullptr)
-        {
-            return nullptr;
-        }
-    }
-
-    debugImg("invertIfDark.png", pixBinarize);
-
-    PIX *noBorderPixs = pixRemoveBorderConnComps(pixBinarize, 4);
-    pixDestroy(&pixBinarize);
-
-    if (noBorderPixs == nullptr)
-    {
-        debugMsg("pixRemoveBorderConnComps failed!");
-        return nullptr;
-    }
-    debugImg("noBorderPixs.png", noBorderPixs);
-
-    PIX *denoisePixs = removeNoise(noBorderPixs);
-    pixDestroy(&pixBinarize);
-
-    if (denoisePixs == nullptr)
-    {
-        return nullptr;
-    }
-
     // Deskew
     if(performDeskew)
     {
-        PIX *pixDeskew = deskew(denoisePixs);
+        PIX *pixDeskew = deskew(pixBinarize);
 
         // Deskew isn't critical, ignore on failure
         if (pixDeskew != nullptr)
         {
-          pixDestroy(&denoisePixs);
-          denoisePixs = pixDeskew;
+          pixDestroy(&pixBinarize);
+          pixBinarize = pixDeskew;
         }
     }
 
     // Erase furigana
-    PIX *furiganaPixs = eraseFurigana(denoisePixs);
-    pixDestroy(&denoisePixs);
+    PIX *furiganaPixs = eraseFurigana(pixBinarize);
+    pixDestroy(&pixBinarize);
 
     if (furiganaPixs == nullptr)
     {
@@ -641,6 +505,7 @@ PIX *PreProcess::processImage(PIX *pixs, bool performDeskew, bool trim)
             debugMsg("pixClipToForeground failed!");
             return nullptr;
         }
+
         // Add border
         PIX *borderPixs = addBorder(foregroundPixs);
         pixDestroy(&foregroundPixs);
@@ -649,11 +514,101 @@ PIX *PreProcess::processImage(PIX *pixs, bool performDeskew, bool trim)
         {
             return nullptr;
         }
+
         setDPI(borderPixs);
         return borderPixs;
     }
+
     setDPI(furiganaPixs);
     return furiganaPixs;
+}
+
+
+// For the given column (x), erase everthing below the given row (y)
+bool PreProcess::eraseLineBelowPoint(PIX *pixs, int x, int y)
+{
+    int status = LEPT_ERROR;
+    BOX box;
+
+    box.x = x;
+    box.y = y;
+    box.w = 1;
+    box.h = pixs->h - y;
+
+    status = pixClearInRect(pixs, &box);
+
+    return (status == LEPT_OK) ;
+}
+
+
+// For the given row (y), erase everthing to the right of the given column (x)
+bool PreProcess::eraseLineToRightOfPoint(PIX *pixs, int x, int y)
+{
+    int status = LEPT_ERROR;
+    BOX box;
+
+    box.x = x;
+    box.y = y;
+    box.w = pixs->w - x;
+    box.h = 1;
+
+    status = pixClearInRect(pixs, &box);
+
+    return (status == LEPT_OK) ;
+}
+
+
+// Erase everything below the pixels touching the border and also below "belowY".
+// pixs is an in/out parameter.
+void PreProcess::eraseConnectingBorderPixelsBelow(PIX *pixs, int belowY)
+{
+    PIX *borderConnPixs = pixExtractBorderConnComps(pixs, 8);
+    debugImg("onlyBorderConnPixs.png", borderConnPixs);
+
+    for (unsigned int x = 0; x < borderConnPixs->w; x++)
+    {
+        for (unsigned int y = belowY; y < borderConnPixs->h; y++)
+        {
+            bool isBlack = BoundingTextRect::isBlack(borderConnPixs, x, y);
+
+            if(isBlack)
+            {
+                eraseLineBelowPoint(pixs, x, y);
+                break;
+            }
+        }
+    }
+
+    pixDestroy(&borderConnPixs);
+
+    debugImg("erasePixelsOutsideOfPixelsConnectedToBorder.png", pixs);
+}
+
+
+// Erase everything to the right of the pixels touching the border and also to the right of "rightOfX".
+// pixs is an in/out parameter.
+void PreProcess::eraseConnectingBorderPixelsRight(PIX *pixs, int rightOfX)
+{
+    PIX *borderConnPixs = pixExtractBorderConnComps(pixs, 8);
+    debugImg("onlyBorderConnPixs.png", borderConnPixs);
+
+    for (unsigned int y = 0; y < borderConnPixs->h; y++)
+    {
+        for (unsigned int x = rightOfX; x < borderConnPixs->w; x++)
+        {
+            bool isBlack = BoundingTextRect::isBlack(borderConnPixs, x, y);
+
+            if(isBlack)
+            {
+                eraseLineToRightOfPoint(pixs, x, y);
+                break;
+            }
+        }
+    }
+
+    pixDestroy(&borderConnPixs);
+
+    debugImg("erasePixelsOutsideOfPixelsConnectedToBorder.png", pixs);
 }
 
 
@@ -663,8 +618,6 @@ PIX *PreProcess::extractTextBlock(PIX *pixs, int pt_x, int pt_y, int lookahead, 
 {
     debugImgCount = 0;
     int status = LEPT_ERROR;
-
-    debugImg("original.png", pixs);
 
     // Convert to grayscale
     PIX *pixGray = makeGray(pixs);
@@ -677,7 +630,7 @@ PIX *PreProcess::extractTextBlock(PIX *pixs, int pt_x, int pt_y, int lookahead, 
     // Binarize for negate determination
     PIX *binarizeForNegPixs = binarize(pixGray);
 
-//    debugImg("binarizeForNegPixs.png", binarizeForNegPixs);
+    debugImg("binarizeForNegPixs.png", binarizeForNegPixs);
 
     if (binarizeForNegPixs == nullptr)
     {
@@ -700,8 +653,7 @@ PIX *PreProcess::extractTextBlock(PIX *pixs, int pt_x, int pt_y, int lookahead, 
 #endif
 
     float pixelAvg = 0.0f;
-//    status = pixAverageInRect(binarizeForNegPixs, &negRect, &pixelAvg);
-    status = pixAverageInRect(binarizeForNegPixs, NULL, &negRect, 0, 255, 1, &pixelAvg);
+    status = pixAverageInRect(binarizeForNegPixs, &negRect, &pixelAvg);
     pixDestroy(&binarizeForNegPixs);
 
     // qDebug() << "Pixel Avg: " << pixelAvg;
@@ -733,10 +685,20 @@ PIX *PreProcess::extractTextBlock(PIX *pixs, int pt_x, int pt_y, int lookahead, 
         return nullptr;
     }
 
+    if(verticalText)
+    {
+        // Erase pixels below the pixels that are connected to the border and below the click point
+        eraseConnectingBorderPixelsBelow(binarizePixs, pt_y * scaleFactor);
+    }
+    else
+    {
+        // Erase pixels to the right of the pixels that are connected to the border and to the right of the click point
+        eraseConnectingBorderPixelsRight(binarizePixs, pt_x * scaleFactor);
+    }
+
     // Remove black pixels connected to the border.
     // This eliminates annoying things like text bubbles in manga.
-//    PIX *connCompsPixs = pixRemoveBorderConnComps(binarizePixs, 8);
-    PIX *connCompsPixs = pixRemoveBorderConnComps(binarizePixs, 4);
+    PIX *connCompsPixs = pixRemoveBorderConnComps(binarizePixs, 8);
 
     if (connCompsPixs == nullptr)
     {
@@ -744,7 +706,7 @@ PIX *PreProcess::extractTextBlock(PIX *pixs, int pt_x, int pt_y, int lookahead, 
         return nullptr;
     }
 
-    debugImg("connCompsPixs.png", connCompsPixs);
+    debugImg("removePixelsConnectedToBorder.png", connCompsPixs);
 
     // Remove noise
     PIX *denoisePixs = removeNoise(connCompsPixs);
@@ -831,8 +793,6 @@ PIX *PreProcess::extractBubbleText(PIX *pixs, int pt_x, int pt_y)
     debugImgCount = 0;
     l_int32 status = LEPT_ERROR;
 
-    debugImg("original.png", pixs);
-
     pt_x = (int)(pt_x * scaleFactor);
     pt_y = (int)(pt_y * scaleFactor);
 
@@ -893,8 +853,7 @@ PIX *PreProcess::extractBubbleText(PIX *pixs, int pt_x, int pt_y)
     }
 
     // Dilate to thicken lines and connect small gaps in the bubble
-//    int thickenAmount = (int)(2 * scaleFactor);
-    int thickenAmount = (int)(4 * scaleFactor);
+    int thickenAmount = (int)(2 * scaleFactor);
     PIX *thickenLinesPixs = pixDilateBrick(nullptr, binarizePixs, thickenAmount, thickenAmount);
 
     if (thickenLinesPixs == nullptr)
@@ -916,8 +875,7 @@ PIX *PreProcess::extractBubbleText(PIX *pixs, int pt_x, int pt_y)
     }
 
     // Seed fill
-//    PIX *seedFillPixs = pixSeedfillBinary(nullptr, seedStartPixs, binarizeNegPixs, 8);
-    PIX *seedFillPixs = pixSeedfillBinary(nullptr, seedStartPixs, binarizeNegPixs, 4);
+    PIX *seedFillPixs = pixSeedfillBinary(nullptr, seedStartPixs, binarizeNegPixs, 8);
     pixDestroy(&seedStartPixs);
     pixDestroy(&binarizeNegPixs);
 
@@ -941,8 +899,7 @@ PIX *PreProcess::extractBubbleText(PIX *pixs, int pt_x, int pt_y)
     debugImg("seedFillPixs_Neg.png", seedFillPixs);
 
     // Remove foreground pixels touching the border
-//    PIX *noBorderPixs = pixRemoveBorderConnComps(seedFillPixs, 8);
-    PIX *noBorderPixs = pixRemoveBorderConnComps(seedFillPixs, 4);
+    PIX *noBorderPixs = pixRemoveBorderConnComps(seedFillPixs, 8);
     pixDestroy(&seedFillPixs);
 
     if (noBorderPixs == nullptr)
@@ -972,15 +929,6 @@ PIX *PreProcess::extractBubbleText(PIX *pixs, int pt_x, int pt_y)
     if (denoisePixs == nullptr)
     {
         return nullptr;
-    }
-
-    PIX *pixDeskew = deskew(denoisePixs);
-
-    // Deskew isn't critical, ignore on failure
-    if (pixDeskew != nullptr)
-    {
-      pixDestroy(&denoisePixs);
-      denoisePixs = pixDeskew;
     }
 
     // Erase furigana

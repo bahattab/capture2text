@@ -21,8 +21,7 @@ along with Capture2Text.  If not, see <http://www.gnu.org/licenses/>.
 #define HOTKEYWIDGET_H
 
 #include <QWidget>
-#include <QKeySequence>
-//#include "Hotkey.h"
+#include "Hotkey.h"
 
 namespace Ui {
 class HotkeyWidget;
@@ -35,10 +34,8 @@ class HotkeyWidget : public QWidget
 public:
     explicit HotkeyWidget(QWidget *parent = 0);
     ~HotkeyWidget();
-    void setHotkey(QKeySequence hotkey);
-    QKeySequence getHotkey();
-//    void setHotkey(Hotkey hotkey);
-//    Hotkey getHotkey();
+    void setHotkey(Hotkey hotkey);
+    Hotkey getHotkey();
 
 
 private:

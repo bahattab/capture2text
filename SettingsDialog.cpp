@@ -112,30 +112,17 @@ void SettingsDialog::showEvent(QShowEvent *event)
 {
     QWidget::showEvent(event);
 
-//    ui->widgetHotkeyCaptureBox->setHotkey(Hotkey(Settings::getHotkeyCaptureBox()));
-//    ui->widgetHotkeyRecaptureLast->setHotkey(Hotkey(Settings::getHotkeyReCaptureLast()));
-//    ui->widgetHotkeyTextLineCapture->setHotkey(Hotkey(Settings::getHotkeyTextLineCapture()));
-//    ui->widgetHotkeyForwardTextLineCapture->setHotkey(Hotkey(Settings::getHotkeyForwardTextLineCapture()));
-//    ui->widgetHotkeyBubbleCapture->setHotkey(Hotkey(Settings::getHotkeyBubbleCapture()));
-//    ui->widgetHotkeyLang1->setHotkey(Hotkey(Settings::getHotkeyLang1()));
-//    ui->widgetHotkeyLang2->setHotkey(Hotkey(Settings::getHotkeyLang2()));
-//    ui->widgetHotkeyLang3->setHotkey(Hotkey(Settings::getHotkeyLang3()));
-//    ui->widgetHotkeyTextOrientation->setHotkey(Hotkey(Settings::getHotkeyTextOrientation()));
-//    ui->widgetHotkeyWhitelist->setHotkey(Hotkey(Settings::getHotkeyWhitelist()));
-//    ui->widgetHotkeyBlacklist->setHotkey(Hotkey(Settings::getHotkeyBlacklist()));
-
-    ui->widgetHotkeyCaptureBox->setHotkey(Settings::getHotkeyCaptureBox());
-    ui->widgetHotkeyRecaptureLast->setHotkey(Settings::getHotkeyReCaptureLast());
-    ui->widgetHotkeyTextLineCapture->setHotkey(Settings::getHotkeyTextLineCapture());
-    ui->widgetHotkeyForwardTextLineCapture->setHotkey(Settings::getHotkeyForwardTextLineCapture());
-    ui->widgetHotkeyBubbleCapture->setHotkey(Settings::getHotkeyBubbleCapture());
-    ui->widgetHotkeyLang1->setHotkey(Settings::getHotkeyLang1());
-    ui->widgetHotkeyLang2->setHotkey(Settings::getHotkeyLang2());
-    ui->widgetHotkeyLang3->setHotkey(Settings::getHotkeyLang3());
-    ui->widgetHotkeyTextOrientation->setHotkey(Settings::getHotkeyTextOrientation());
-    ui->widgetHotkeyWhitelist->setHotkey(Settings::getHotkeyWhitelist());
-    ui->widgetHotkeyBlacklist->setHotkey(Settings::getHotkeyBlacklist());
-
+    ui->widgetHotkeyCaptureBox->setHotkey(Hotkey(Settings::getHotkeyCaptureBox()));
+    ui->widgetHotkeyRecaptureLast->setHotkey(Hotkey(Settings::getHotkeyReCaptureLast()));
+    ui->widgetHotkeyTextLineCapture->setHotkey(Hotkey(Settings::getHotkeyTextLineCapture()));
+    ui->widgetHotkeyForwardTextLineCapture->setHotkey(Hotkey(Settings::getHotkeyForwardTextLineCapture()));
+    ui->widgetHotkeyBubbleCapture->setHotkey(Hotkey(Settings::getHotkeyBubbleCapture()));
+    ui->widgetHotkeyLang1->setHotkey(Hotkey(Settings::getHotkeyLang1()));
+    ui->widgetHotkeyLang2->setHotkey(Hotkey(Settings::getHotkeyLang2()));
+    ui->widgetHotkeyLang3->setHotkey(Hotkey(Settings::getHotkeyLang3()));
+    ui->widgetHotkeyTextOrientation->setHotkey(Hotkey(Settings::getHotkeyTextOrientation()));
+    ui->widgetHotkeyWhitelist->setHotkey(Hotkey(Settings::getHotkeyWhitelist()));
+    ui->widgetHotkeyBlacklist->setHotkey(Hotkey(Settings::getHotkeyBlacklist()));
 
     ui->comboBoxOcrCurrentLang->setCurrentText(Settings::getOcrLang());
     ui->comboBoxOcrQuickAccess1->setCurrentText(Settings::getOcrQuickAccessLang1());
@@ -318,29 +305,17 @@ QStringList SettingsDialog::getTranslateLangsSansOcrLang(QString ocrLang, QStrin
 
 void SettingsDialog::on_SettingsDialog_accepted()
 {
-//    Settings::setHotkeyCaptureBox(ui->widgetHotkeyCaptureBox->getHotkey().toStr());
-//    Settings::setHotkeyReCaptureLast(ui->widgetHotkeyRecaptureLast->getHotkey().toStr());
-//    Settings::setHotkeyTextLineCapture(ui->widgetHotkeyTextLineCapture->getHotkey().toStr());
-//    Settings::setHotkeyForwardTextLineCapture(ui->widgetHotkeyForwardTextLineCapture->getHotkey().toStr());
-//    Settings::setHotkeyBubbleCapture(ui->widgetHotkeyBubbleCapture->getHotkey().toStr());
-//    Settings::setHotkeyLang1(ui->widgetHotkeyLang1->getHotkey().toStr());
-//    Settings::setHotkeyLang2(ui->widgetHotkeyLang2->getHotkey().toStr());
-//    Settings::setHotkeyLang3(ui->widgetHotkeyLang3->getHotkey().toStr());
-//    Settings::setHotkeyTextOrientation(ui->widgetHotkeyTextOrientation->getHotkey().toStr());
-//    Settings::setHotkeyWhitelist(ui->widgetHotkeyWhitelist->getHotkey().toStr());
-//    Settings::setHotkeyBlacklist(ui->widgetHotkeyBlacklist->getHotkey().toStr());
-
-    Settings::setHotkeyCaptureBox(ui->widgetHotkeyCaptureBox->getHotkey().toString());
-    Settings::setHotkeyReCaptureLast(ui->widgetHotkeyRecaptureLast->getHotkey().toString());
-    Settings::setHotkeyTextLineCapture(ui->widgetHotkeyTextLineCapture->getHotkey().toString());
-    Settings::setHotkeyForwardTextLineCapture(ui->widgetHotkeyForwardTextLineCapture->getHotkey().toString());
-    Settings::setHotkeyBubbleCapture(ui->widgetHotkeyBubbleCapture->getHotkey().toString());
-    Settings::setHotkeyLang1(ui->widgetHotkeyLang1->getHotkey().toString());
-    Settings::setHotkeyLang2(ui->widgetHotkeyLang2->getHotkey().toString());
-    Settings::setHotkeyLang3(ui->widgetHotkeyLang3->getHotkey().toString());
-    Settings::setHotkeyTextOrientation(ui->widgetHotkeyTextOrientation->getHotkey().toString());
-    Settings::setHotkeyWhitelist(ui->widgetHotkeyWhitelist->getHotkey().toString());
-    Settings::setHotkeyBlacklist(ui->widgetHotkeyBlacklist->getHotkey().toString());
+    Settings::setHotkeyCaptureBox(ui->widgetHotkeyCaptureBox->getHotkey().toStr());
+    Settings::setHotkeyReCaptureLast(ui->widgetHotkeyRecaptureLast->getHotkey().toStr());
+    Settings::setHotkeyTextLineCapture(ui->widgetHotkeyTextLineCapture->getHotkey().toStr());
+    Settings::setHotkeyForwardTextLineCapture(ui->widgetHotkeyForwardTextLineCapture->getHotkey().toStr());
+    Settings::setHotkeyBubbleCapture(ui->widgetHotkeyBubbleCapture->getHotkey().toStr());
+    Settings::setHotkeyLang1(ui->widgetHotkeyLang1->getHotkey().toStr());
+    Settings::setHotkeyLang2(ui->widgetHotkeyLang2->getHotkey().toStr());
+    Settings::setHotkeyLang3(ui->widgetHotkeyLang3->getHotkey().toStr());
+    Settings::setHotkeyTextOrientation(ui->widgetHotkeyTextOrientation->getHotkey().toStr());
+    Settings::setHotkeyWhitelist(ui->widgetHotkeyWhitelist->getHotkey().toStr());
+    Settings::setHotkeyBlacklist(ui->widgetHotkeyBlacklist->getHotkey().toStr());
 
     Settings::setOcrLang(ui->comboBoxOcrCurrentLang->currentText());
     Settings::setOcrQuickAccessLang1(ui->comboBoxOcrQuickAccess1->currentText());
@@ -474,28 +449,17 @@ void SettingsDialog::on_labelPreviewBoxReset_linkActivated(const QString &)
 
 void SettingsDialog::on_labelHotkeysReset_linkActivated(const QString &)
 {
-//    ui->widgetHotkeyCaptureBox->setHotkey(Hotkey(Settings::defaultHotkeyCaptureBox));
-//    ui->widgetHotkeyRecaptureLast->setHotkey(Hotkey(Settings::defaultHotkeyReCaptureLast));
-//    ui->widgetHotkeyTextLineCapture->setHotkey(Hotkey(Settings::defaultHotkeyTextLineCapture));
-//    ui->widgetHotkeyForwardTextLineCapture->setHotkey(Hotkey(Settings::defaultHotkeyForwardTextLineCapture));
-//    ui->widgetHotkeyBubbleCapture->setHotkey(Hotkey(Settings::defaultHotkeyBubbleCapture));
-//    ui->widgetHotkeyLang1->setHotkey(Hotkey(Settings::defaultHotkeyLang1));
-//    ui->widgetHotkeyLang2->setHotkey(Hotkey(Settings::defaultHotkeyLang2));
-//    ui->widgetHotkeyLang3->setHotkey(Hotkey(Settings::defaultHotkeyLang3));
-//    ui->widgetHotkeyTextOrientation->setHotkey(Hotkey(Settings::defaultHotkeyTextOrientation));
-//    ui->widgetHotkeyWhitelist->setHotkey(Hotkey(Settings::defaultHotkeyWhitelist));
-//    ui->widgetHotkeyBlacklist->setHotkey(Hotkey(Settings::defaultHotkeyBlacklist));
-    ui->widgetHotkeyCaptureBox->setHotkey(Settings::defaultHotkeyCaptureBox);
-    ui->widgetHotkeyRecaptureLast->setHotkey(Settings::defaultHotkeyReCaptureLast);
-    ui->widgetHotkeyTextLineCapture->setHotkey(Settings::defaultHotkeyTextLineCapture);
-    ui->widgetHotkeyForwardTextLineCapture->setHotkey(Settings::defaultHotkeyForwardTextLineCapture);
-    ui->widgetHotkeyBubbleCapture->setHotkey(Settings::defaultHotkeyBubbleCapture);
-    ui->widgetHotkeyLang1->setHotkey(Settings::defaultHotkeyLang1);
-    ui->widgetHotkeyLang2->setHotkey(Settings::defaultHotkeyLang2);
-    ui->widgetHotkeyLang3->setHotkey(Settings::defaultHotkeyLang3);
-    ui->widgetHotkeyTextOrientation->setHotkey(Settings::defaultHotkeyTextOrientation);
-    ui->widgetHotkeyWhitelist->setHotkey(Settings::defaultHotkeyWhitelist);
-    ui->widgetHotkeyBlacklist->setHotkey(Settings::defaultHotkeyBlacklist);
+    ui->widgetHotkeyCaptureBox->setHotkey(Hotkey(Settings::defaultHotkeyCaptureBox));
+    ui->widgetHotkeyRecaptureLast->setHotkey(Hotkey(Settings::defaultHotkeyReCaptureLast));
+    ui->widgetHotkeyTextLineCapture->setHotkey(Hotkey(Settings::defaultHotkeyTextLineCapture));
+    ui->widgetHotkeyForwardTextLineCapture->setHotkey(Hotkey(Settings::defaultHotkeyForwardTextLineCapture));
+    ui->widgetHotkeyBubbleCapture->setHotkey(Hotkey(Settings::defaultHotkeyBubbleCapture));
+    ui->widgetHotkeyLang1->setHotkey(Hotkey(Settings::defaultHotkeyLang1));
+    ui->widgetHotkeyLang2->setHotkey(Hotkey(Settings::defaultHotkeyLang2));
+    ui->widgetHotkeyLang3->setHotkey(Hotkey(Settings::defaultHotkeyLang3));
+    ui->widgetHotkeyTextOrientation->setHotkey(Hotkey(Settings::defaultHotkeyTextOrientation));
+    ui->widgetHotkeyWhitelist->setHotkey(Hotkey(Settings::defaultHotkeyWhitelist));
+    ui->widgetHotkeyBlacklist->setHotkey(Hotkey(Settings::defaultHotkeyBlacklist));
 }
 
 void SettingsDialog::on_labelOcrAdditionalLang_linkActivated(const QString &)
@@ -622,7 +586,7 @@ void SettingsDialog::on_labelOutputReset_linkActivated(const QString &)
     ui->checkBoxOutputShowPopup->setChecked(Settings::defaultOutputShowPopup);
     ui->checkBoxOutputKeepLineBreaks->setChecked(Settings::defaultOutputKeepLineBreaks);
     ui->checkBoxOutputLoggingEnable->setChecked(Settings::defaultOutputLogFileEnable);
-    ui->lineEditOutputLoggingFile->setText(Settings::defaultOutputLogFile);
+    ui->lineEditOutputLoggingFile->setText(Settings::defaultOutputLogFileEnable);
     ui->lineEditOutputLoggingFormat->setText(Settings::defaultOutputLogFormat);
 
     ui->checkBoxDebugSaveCapturedImage->setChecked(Settings::defaultDebugSaveCaptureImage);

@@ -20,9 +20,10 @@ along with Capture2Text.  If not, see <http://www.gnu.org/licenses/>.
 #ifndef CAPTURE_BOX_H
 #define CAPTURE_BOX_H
 
-#include <QtWidgets>
+#include <QtGui>
 #include <QDialog>
 #include <QTimer>
+
 
 class CaptureBox : public QWidget
 {
@@ -39,7 +40,7 @@ public:
 
     QRect getCaptureRect();
 
-    void setBackgroundColor(const QColor &value) { backgroundColor = value; }
+    void setBackgroundColor(QColor &value) { backgroundColor = value; }
     void setUseBackgroundColor(bool value) { useBackgroundColor = value; }
 
     bool getUseBorder() const  { return useBorder; }
@@ -66,7 +67,6 @@ private:
     {
         CANCEL = 100,
         CAPTURE,
-        CAPTURE2,
         LEFT,
         RIGHT,
         UP,

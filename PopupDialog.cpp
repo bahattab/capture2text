@@ -31,8 +31,8 @@ along with Capture2Text.  If not, see <http://www.gnu.org/licenses/>.
 
 PopupDialog::PopupDialog(QWidget *parent) :
     QDialog(parent),
-    ui(new Ui::PopupDialog),
-    settingTopmost(false)
+    settingTopmost(false),
+    ui(new Ui::PopupDialog)
 {
     ui->setupUi(this);
 

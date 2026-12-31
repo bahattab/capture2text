@@ -20,7 +20,7 @@ along with Capture2Text.  If not, see <http://www.gnu.org/licenses/>.
 #ifndef PREVIEW_H
 #define PREVIEW_H
 
-#include <QtWidgets>
+#include <QtGui>
 #include <QDialog>
 #include <QFont>
 #include <QTimer>
