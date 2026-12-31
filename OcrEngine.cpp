@@ -142,9 +142,10 @@ bool OcrEngine::setLang(QString lang)
 
     QByteArray langCodeByteArray = langCode.toLocal8Bit();
 
-    QString exeDirpath = QCoreApplication::applicationDirPath() + QDir::separator();
+    // Tesseract 4.0.0 expects the tessdata folder itself, earlier versions its parent
+    QString tessdataPath = QCoreApplication::applicationDirPath() + QDir::separator() + "tessdata";
 
-    if (tessApi->Init(exeDirpath.toLocal8Bit().constData(), langCodeByteArray.constData()))
+    if (tessApi->Init(tessdataPath.toLocal8Bit().constData(), langCodeByteArray.constData()))
     {
         qDebug() << "Unable to initialize OCR language: " << lang;
         mutex.unlock();

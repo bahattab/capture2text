@@ -86,7 +86,7 @@ Requirements:
 
 - Windows and Visual C++
 - Qt 5 with the Network, Widgets and TextToSpeech modules
-- Tesseract 4.0 and Leptonica 1.74.4 (with TIFF support)
+- Tesseract 4.0.0 (final release, not a development version) and Leptonica 1.74.4 (with TIFF support)
 - OpenSSL DLLs at run time, for the AI engines that use HTTPS
 
 Pass the paths of your Tesseract and Leptonica to qmake. Without them, `Capture2Text.pro` uses the paths
