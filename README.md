@@ -224,8 +224,6 @@ connection, key or account, and your text is not sent anywhere.
 
 ![Speech settings](docs/images/Settings_Speech.png)
 
-(The screenshot shows the original program, without the AI voices.)
-
 ![Say button in the popup window](docs/images/Popup_Speech.png)
 
 ## AI text processing
@@ -397,7 +395,7 @@ Automatic language detection also needs `osd.traineddata` there.
 - **Original program:** Capture2Text was created by Christopher Brochtrup (cb4960 on SourceForge), who holds the copyright to the
   original code. This repository uses the source code of v4.6.3 published at
   <https://sourceforge.net/projects/capture2text/>.
-- **Documentation:** the screenshots in `docs/images`, and the information about the original features, come from
+- **Documentation:** the screenshots in `docs/images` (except `Settings_Speech.png`), and the information about the original features, come from
   that page and from the [original website](https://capture2text.sourceforge.net/).
 - **AI voices:** the speech model is [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) by Supertone Inc.,
   under the OpenRAIL-M license, which restricts harmful uses. It runs with

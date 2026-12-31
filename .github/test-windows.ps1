@@ -12,6 +12,9 @@ Add-Type -Namespace Win -Name Input -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
 [DllImport("winmm.dll")] public static extern int waveOutGetNumDevs();
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(IntPtr className, string windowName);
+[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
+[DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr window, int attribute, int[] rectangle, int size);
 '@
 # The level that Windows plays now, from 0 to 1. The unused methods keep the order of the COM interfaces.
 Add-Type -TypeDefinition @'
@@ -45,8 +48,7 @@ function Assert($name, $condition, $detail) {
     Write-Host "ok: $name. $detail"
 }
 
-function Save-Screen($name) {
-    $b = [Windows.Forms.SystemInformation]::VirtualScreen
+function Save-Screen($name, $b = [Windows.Forms.SystemInformation]::VirtualScreen) {
     $bmp = New-Object Drawing.Bitmap $b.Width, $b.Height
     $g = [Drawing.Graphics]::FromImage($bmp)
     $g.CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size)
@@ -117,6 +119,20 @@ function Invoke-Capture {
     [Win.Input]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
     [Win.Input]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
     Wait-For 'the captured text' { Get-EditText 'plainTextEditOcrText' }
+}
+
+function Find-Element($name, $parent = [Windows.Automation.AutomationElement]::RootElement) {
+    $byName = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty), $name
+    $parent.FindFirst('Descendants', $byName)
+}
+
+function Invoke-Click($element) {
+    $box = $element.Current.BoundingRectangle
+    [void][Win.Input]::SetCursorPos($box.X + $box.Width / 2, $box.Y + $box.Height / 2)
+    Start-Sleep -Milliseconds 300
+    [Win.Input]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
+    [Win.Input]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+    Start-Sleep -Milliseconds 700
 }
 
 function Invoke-Ai {
@@ -263,6 +279,25 @@ try {
         Save-Screen 'ollama'
         Assert "Ollama ($models)" $answer "'$answer'"
     } else { Write-Host 'skipped: Ollama is not running' }
+
+    # 4. The AI voices in the settings. The picture is docs/images/Settings_Speech.png.
+    $script:window.Kill(); $script:window = $null
+    Start-App "[Speech]`r`nEnable=true`r`n"
+    # Ask the tray icon of Qt for its menu: WM_APP + 101 with WM_CONTEXTMENU, and the position in wParam
+    $tray = [Win.Input]::FindWindow([IntPtr]::Zero, 'QTrayIconMessageWindow')
+    [void][Win.Input]::PostMessage($tray, 0x8065, [IntPtr](400 * 65536 + 400), [IntPtr]0x7B)
+    Invoke-Click (Wait-For 'the tray menu' { Find-Element 'Settings...' })
+    $settings = Wait-For 'the settings' { Find-Element 'Capture2Text - Settings' }
+    Invoke-Click (Find-Element 'Speech' $settings)
+    $voices = $settings.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) |
+        Where-Object { $_.Current.AutomationId -like '*.comboBoxSpeechVoice' } | Select-Object -First 1
+    Invoke-Click $voices
+    $box = New-Object 'int[]' 4
+    [void][Win.Input]::DwmGetWindowAttribute([IntPtr]$settings.Current.NativeWindowHandle, 9, $box, 16) # The visible frame
+    Save-Screen 'settings-speech-screen'
+    Save-Screen 'settings-speech' (New-Object Drawing.Rectangle $box[0], $box[1], ($box[2] - $box[0]), ($box[3] - $box[1]))
+    $last = Find-Element 'AI - Male 5'
+    Assert 'AI voices in the settings' $last 'AI - Male 5'
 } finally {
     if ($script:app -and -not $script:app.HasExited) { $script:app.Kill() }
     if ($script:window) { $script:window.Kill() }
