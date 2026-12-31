@@ -1,0 +1,6 @@
+interface:
+  display_name: "0 - REA"
+  short_description: "Reverse engineer shipped apps and binaries with REA"
+  default_prompt: "Use $0-rea to investigate the supplied artifact with REA and report evidence and limitations."
+policy:
+  allow_implicit_invocation: true

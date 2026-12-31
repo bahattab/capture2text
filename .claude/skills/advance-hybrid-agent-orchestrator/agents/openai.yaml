@@ -1,0 +1,11 @@
+interface:
+  display_name: Advance Hybrid Agent Orchestrator
+  short_description: Evidence-first orchestration with Task Observer capture
+  default_prompt: Use $advance-hybrid-agent-orchestrator with Truth Mode enabled to run this task
+    through Task Observer startup, evidence-first verification, Prompt, Context, Harness, and Loop Engineering with verified agent delivery.
+policy:
+  products:
+  - chatgpt
+  - codex
+  - atlas
+  allow_implicit_invocation: true

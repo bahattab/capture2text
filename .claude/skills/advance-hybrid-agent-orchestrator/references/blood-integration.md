@@ -1,0 +1,20 @@
+# Blood integration within AMA
+
+## Routing and compatibility
+
+- **Explicit:** `AMA + BL`, `AMA + Blood`, `BL + AMA`, `Blood + AMA` (case-insensitive). Compound invocations such as `AMA + ECC + BL` and `AMA + 17C + Blood` use one AMA manager. Bare explicit `BL` or `Blood` invokes the standalone Blood skill. Ordinary prose is not a trigger.
+- **Automatic:** only for actual Blood source, manifests/workspaces, compiler/store work or Blood diagnostics. Other languages retain their existing workflows; do not migrate or select Blood by default.
+- Resolve the installed skill by exact frontmatter name `blood`, typically `~/.agents/skills/blood/SKILL.md`. Read it in full and follow its referenced files when relevant. The tested baseline is Blood **v0.0.26**; use the skill matching the actual compiler version and project pin. The [official v0.0.26 source](https://github.com/anomalyco/blood/tree/v0.0.26), [official skill](https://github.com/anomalyco/blood/blob/v0.0.26/skills/blood/SKILL.md), and [documentation](https://blood-lang.org/) are the sources of truth.
+- If the local skill is missing, resolve an authorized official or user-provided copy. Without it, use only this limited workflow, do not invent syntax or report the companion loaded. The optional offline installer flag `--blood-source /path/to/blood` copies an existing complete trusted skill bundle; it never installs the compiler, downloads packages, or changes PATH.
+
+## Execution and evidence
+
+1. **Preflight:** inspect project instructions and manifest, version pin, target and existing toolchain; run `blood --version` and check Clang 16+ (or the project's documented supported toolchain). Inspect commands, permissions, and dependencies before running; do not auto-install or download pinned versions/packages without authorization. Respect frozen/offline constraints (use `--frozen` when required).
+2. **Plan:** state the observable goal, existing constraints and applicable gates. Use one AMA acceptance ledger only when task scale warrants it. For new Blood projects, choose the simplest solution and ask before adopting an experimental language for an existing or sensitive production system.
+3. **Implement:** follow Blood skill rules for syntax, ownership, services, packages and tests. Use Ponytail's minimal complete change and ECC where appropriate. Prefer existing packages and project conventions; do not silently add capabilities or dependencies. Avoid premature optimization; benchmark only when requested or material.
+4. **Verify:** during iteration use `blood test` (or targeted tests, with explicit VM fallback using `blood test --engine vm` when native compilation is unavailable). At final gate run `blood check` and `blood lint`; for binaries run `blood build` and, when applicable and safe, `blood run` or project-defined behavioral checks. Use the actual project scope, record exit codes and test counts; zero tests or a VM test do not prove native execution. Preserve untested paths and skipped/refused tests as open findings. Compiler work follows its repository-specific instructions.
+5. **Deliver:** AMA reviews requirements, real gate output, version/target, limitations and relevant diff. 17C, if explicitly included, critiques according to its own protocol; it never substitutes for actual builds/tests. A host lacking shell access may review source and supply commands, but must mark all execution gates not run. Never claim improved speed without a measured baseline and comparison.
+
+## Risk boundary
+
+Blood v0.0.26 is pre-alpha: the upstream project does not promise pre-1.0 backward compatibility; its ownership checker has known gaps and cryptography/TLS are unaudited. Do not recommend the experimental crypto/TLS for production or high-risk deployments. Prefer stable, supported alternatives for sensitive systems. AMA itself remains language-agnostic; existing Python, JavaScript, research and document workflows are unchanged. The integration is not a new reasoning model or a measured increase in AMA performance.

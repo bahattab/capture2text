@@ -1,0 +1,4 @@
+interface:
+  display_name: "0 - 17 Council"
+  short_description: "مجلس للمداولة والتحكيم والتنفيذ المأذون"
+  default_prompt: "استخدم $17-council (17C) لتحكيم هذا المقترح، واختبار نقاط ضعفه، وتسليم توصية قابلة للتنفيذ."

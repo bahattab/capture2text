@@ -1,0 +1,9 @@
+# ADHD ideation within AMA
+
+Use this workflow for decisions with several viable answers, such as architecture, product design, naming and debugging with an unknown root cause. Start with the decision, constraints and evidence. Choose a direct answer for closed requests and known fixes.
+
+1. **Diverge.** Pick five distinct frames, including one from outside the immediate domain. Useful frames include on-call operations, accessibility, logistics, zero budget and removing a core assumption. Generate up to six concrete alternatives per frame before scoring. On a host with authorized isolated delegation, run branches in parallel with the brief and one frame per branch. Keep branch outputs private from other generators. Otherwise work through the frames in one pass and describe the result as single-agent ideation.
+2. **Focus.** Group distinct ideas by mechanism. Score novelty, viability and fit from 0 to 10. Weight them 35%, 40% and 25% respectively. Flag attractive traps with their specific failure mode and exclude them from the shortlist. Scores are judgments. Use AMA Truth Mode to validate factual premises and disclose missing evidence.
+3. **Deepen.** Develop up to three survivors. For each, describe how it works, its main risk, the first reversible validation step and any useful variation. Present a ranked shortlist, its tradeoffs and the strongest viable non-obvious option if one emerged. Keep one AMA decision and acceptance record.
+
+The bundled procedure runs from Markdown without dependencies. The upstream skill uses isolated agents and offers an optional Node CLI for hosts with the required provider access. See its [pinned source](https://github.com/UditAkhourii/adhd/tree/2323530f91cf9e2a490ba6c77bf6c34fbdb402dc) and the [bundled MIT license](adhd-LICENSE.txt). AMA's adaptation preserves the two-phase design while supporting hosts with only one agent.

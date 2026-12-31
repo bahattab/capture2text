@@ -1,0 +1,5 @@
+Source: https://github.com/affaan-m/ECC
+Branch: main
+Commit: a3130f9ebfaeed075df5d5b52538acb0ee4bcdf8
+Version: 2.0.0
+Installed from the repository-provided generic .agents/skills compatibility set on 2026-07-23.

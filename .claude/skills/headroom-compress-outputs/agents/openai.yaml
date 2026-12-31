@@ -1,0 +1,4 @@
+interface:
+  display_name: "0 - Headroom - Compress outputs"
+  short_description: "Compress large tool outputs with Headroom"
+  default_prompt: "HCO"
