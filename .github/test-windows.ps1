@@ -75,7 +75,21 @@ function Start-App($ini) {
     $script:app = Start-Process "$Dist\Capture2Text.exe" -PassThru
     # The app saves its version at the end of its start, after it has registered the hotkeys
     $started = Get-Date
-    [void](Wait-For 'the app to start' { Select-String -Quiet 'Version=' "$env:APPDATA\Capture2Text\Capture2Text.ini" } 60)
+    # The app cannot replace its settings file while it is open here, so read it only once after each change
+    $script:readTime = $null
+    try {
+        [void](Wait-For 'the app to start' {
+            $time = (Get-ChildItem "$env:APPDATA\Capture2Text" -Filter Capture2Text.ini).LastWriteTime
+            if ($time -and $time -ne $script:readTime -and ((Get-Date) - $time).TotalSeconds -gt 1) {
+                $script:readTime = $time
+                Select-String -Quiet 'Version=' "$env:APPDATA\Capture2Text\Capture2Text.ini"
+            }
+        } 60)
+    } catch {
+        Write-Host "The app has exited: $($script:app.HasExited)"
+        Get-Content "$env:APPDATA\Capture2Text\Capture2Text.ini" | Where-Object { $_ -notmatch 'ApiKey' } | Out-Host
+        throw
+    }
     Start-Sleep 1
     Assert 'the app is running' (-not $script:app.HasExited) "Start took $([int]((Get-Date) - $started).TotalSeconds) s"
 }
