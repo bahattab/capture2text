@@ -29,7 +29,7 @@ jobs:
           }
 
       - id: cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: |
             C:\deps
@@ -39,6 +39,14 @@ jobs:
       - name: Build dependencies
         if: steps.cache.outputs.cache-hit != 'true'
         run: .github/build-deps.ps1
+
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            C:\deps
+            C:\Qt
+          key: ${{ steps.cache.outputs.cache-primary-key }}
 
       - name: Build Capture2Text
         run: |
