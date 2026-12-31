@@ -12,7 +12,28 @@ Add-Type -Namespace Win -Name Input -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
 [DllImport("winmm.dll")] public static extern int waveOutGetNumDevs();
-[DllImport("winmm.dll", CharSet = CharSet.Unicode)] public static extern int mciSendString(string command, System.Text.StringBuilder result, int length, IntPtr window);
+'@
+# The level that Windows plays now, from 0 to 1. The unused methods keep the order of the COM interfaces.
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+[ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IMMDeviceEnumerator { void EnumAudioEndpoints(); void GetDefaultAudioEndpoint(int flow, int role, out IMMDevice device); }
+[ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IMMDevice { void Activate(ref Guid id, int context, IntPtr parameters, [MarshalAs(UnmanagedType.IUnknown)] out object result); }
+[ComImport, Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IAudioMeterInformation { void GetPeakValue(out float peak); }
+[ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class MMDeviceEnumerator { }
+public static class SoundMeter {
+    public static float GetPeak() {
+        IMMDevice device; object meter; float peak;
+        ((IMMDeviceEnumerator)new MMDeviceEnumerator()).GetDefaultAudioEndpoint(0, 0, out device);
+        Guid id = typeof(IAudioMeterInformation).GUID;
+        device.Activate(ref id, 23, IntPtr.Zero, out meter);
+        ((IAudioMeterInformation)meter).GetPeakValue(out peak);
+        return peak;
+    }
+}
 '@
 [void][Win.Input]::SetProcessDPIAware()
 
@@ -64,11 +85,6 @@ function Get-Wave($file, $samplesPerSecond) {
     $peak = 0
     for ($i = 44; $i + 1 -lt $bytes.Length; $i += 50) { $peak = [Math]::Max($peak, [Math]::Abs([int][BitConverter]::ToInt16($bytes, $i))) }
     @{ Seconds = ($bytes.Length - 44) / 2 / $samplesPerSecond; Peak = $peak }
-}
-
-function Invoke-Mci($command) {
-    $result = [Win.Input]::mciSendString($command, $null, 0, [IntPtr]::Zero)
-    if ($result -ne 0) { throw "FAILED: MCI error $result in '$command'" }
 }
 
 function Get-Popup {
@@ -216,15 +232,11 @@ try {
     Save-Screen 'https'
     Assert 'HTTPS request' ($status -match '401') "'$status'"
 
-    # The app chooses an AI voice by itself. With a virtual sound cable, record what it plays.
+    # The app chooses an AI voice by itself. With a virtual sound cable, measure what it plays.
     # Without a sound device, it must say so and keep running.
     $hasSound = [Win.Input]::waveOutGetNumDevs() -gt 0
     Start-App "[Speech]`r`nEnable=true`r`n"
-    if ($hasSound) {
-        Invoke-Mci 'open new type waveaudio alias recorder'
-        Invoke-Mci 'set recorder bitspersample 16 channels 1 samplespersec 44100 bytespersec 88200 alignment 2'
-        Invoke-Mci 'record recorder'
-    }
+    if ($hasSound) { Assert 'silence before the AI voice' ([SoundMeter]::GetPeak() -eq 0) '' }
     [void](Invoke-Capture)
     $byName = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty), 'Capture2Text - AI voice'
     $speech = Wait-For 'the AI voice' {
@@ -233,14 +245,11 @@ try {
         elseif ([Windows.Automation.AutomationElement]::RootElement.FindFirst('Descendants', $byName)) { 'no sound device' }
     } 30
     Save-Screen 'ai-voice'
-    Start-Sleep 8
     if ($hasSound) {
-        Invoke-Mci 'stop recorder'
-        Invoke-Mci "save recorder `"$Output\speech-app.wav`""
-        Invoke-Mci 'close recorder'
-        $wave = Get-Wave "$Output\speech-app.wav" 44100
-        Assert 'the app speaks' ($speech -eq 'speaking' -and $wave.Peak -gt 1000) "Peak $($wave.Peak)"
+        $peak = Wait-For 'the sound of the AI voice' { $level = [SoundMeter]::GetPeak(); if ($level -gt 0.01) { $level } } 30
+        Assert 'the app speaks' ($speech -eq 'speaking') "Level $peak"
     }
+    Start-Sleep 5
     $ini = Get-Content -Raw "$env:APPDATA\Capture2Text\Capture2Text.ini"
     Assert 'AI voice in the app' (-not $script:app.HasExited -and $ini -match 'English\\Voice=F1') $speech
 
