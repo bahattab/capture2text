@@ -20,7 +20,8 @@ history.
 - Translation with Google Translate
 - Text-to-speech, with [AI voices](#speech) for 31 languages that work without a connection (new, not part of the
   original program)
-- [Automatic detection of the OCR language](#ocr-language) (new, not part of the original program)
+- [Automatic detection of the OCR language](#ocr-language), also for sentences with words in another language (new,
+  not part of the original program)
 - [AI text processing](#ai-text-processing) (new, not part of the original program)
 - Many options: shortcuts, colors, output, text replacements and more
 - Graphical and command line versions
@@ -103,11 +104,14 @@ Capture2Text detects the language of the text at each capture. You do not have t
   Windows to tell the languages of that script apart, such as English and French.
 - Short text, with fewer than 15 letters, does not show which language of a script it is. Capture2Text then keeps
   the last language if it uses that script. The script of a single short word can also be wrong.
-- It works best with one language per capture, and makes a capture a little slower.
+- English words in a sentence in another script, such as "Settings" in Arabic, Russian, Greek or Hebrew text, are
+  read as English. So are Arabic, Hebrew, Russian and Greek words in an English sentence. A few of these words can
+  still be wrong, above all short ones that look the same in both scripts, such as "OCR" in Russian text.
+- Two languages with the same script in one capture, such as English and French, are read as one language.
 - These languages have scripts that cannot be detected, so select them yourself: Amharic, Burmese, Central Khmer,
   Cherokee, Dzongkha, Georgian, Gujarati, Inuktitut, Lao, Odiya, Panjabi, Sinhala, Syriac, Tibetan and Tigrinya.
 
-To use one language only, right-click the tray icon, click *OCR Language* and select the language. This and the
+To use one language, with only English as the second one, right-click the tray icon, click *OCR Language* and select the language. This and the
 quick-access shortcuts turn the detection off. Select *Automatic* to turn it on again. A wrong language gives
 garbage characters. (The screenshot shows the original program, without *Automatic*.)
 
@@ -401,7 +405,7 @@ Automatic language detection also needs `osd.traineddata` there.
   under the OpenRAIL-M license, which restricts harmful uses. It runs with
   [ONNX Runtime](https://github.com/microsoft/onnxruntime) by Microsoft (MIT license).
 - **New additions:** the features added after v4.6.3, such as the AI text processing, the automatic language
-  detection and the AI voices, were added by
+  detection, the reading of two languages and the AI voices, were added by
   [@bahattab](https://github.com/bahattab). They are not part of the original project, and its author is
   not responsible for them.
 

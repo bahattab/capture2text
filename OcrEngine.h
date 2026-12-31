@@ -25,6 +25,7 @@ along with Capture2Text.  If not, see <http://www.gnu.org/licenses/>.
 #include <QMap>
 #include <QMutex>
 #include <QRect>
+#include <QVector>
 
 #include "baseapi.h"
 #include "allheaders.h"
@@ -40,12 +41,35 @@ public:
     static bool isLangInstalled(QString lang);
     static QString getFirstInstalledLang();
     bool setLang(QString lang);
+
+    // Read the text. Words in another script, such as "Settings" in an Arabic sentence, are read with a second language.
     QString performOcr(PIX *pixs, bool singleLine);
 
-    QString getLang() { return lang; }
+    struct Word
+    {
+        QString text;
+        QRect box;
+        float confidence; // 0-100
+        int line;
+    };
 
-    // Confidence of the last performOcr(), 0-100
-    int getConfidence() const { return confidence; }
+    struct Result
+    {
+        QStringList lines; // An empty line separates two paragraphs
+        QVector<Word> words;
+        int confidence = 0;
+    };
+
+    // Read the text with one language. Several threads can call this at the same time.
+    Result recognize(PIX *pixs, QString lang, bool singleLine);
+
+    // Read the text with each language at the same time
+    QMap<QString, Result> recognize(PIX *pixs, QStringList langs);
+
+    // The languages to try for the words that a language with Latin letters cannot read
+    void setOtherLangs(const QStringList &value) { otherLangs = value; }
+
+    QString getLang() { return lang; }
 
     bool getVerticalOrientation() const { return verticalOrientation; }
     void setVerticalOrientation(bool value) { verticalOrientation = value; }
@@ -62,7 +86,12 @@ public:
     void setConfigFile(const QString &value) { configFile = value.trimmed(); }
 
 private:
-    bool isLangCodeInstalled(QString langCode);
+    static bool isLangCodeInstalled(QString langCode);
+    QString getTessLangs(QString lang) const;
+    tesseract::TessBaseAPI *takeApi(QString langCode);
+    void returnApi(QString langCode, tesseract::TessBaseAPI *api);
+    Result readImage(PIX *pixs, QString lang, bool singleLine);
+    void mixLangs(PIX *pixs, Result &result);
 
     static QMap<QString, QString> populateLangMap();
     static QMap<QString, QString> populateCodeMap();
@@ -70,13 +99,18 @@ private:
 
     QMutex mutex;
     QString lang;
-    int confidence = 0;
+    QStringList otherLangs;
     bool verticalOrientation = false;
     QString whitelist;
     QString blacklist;
     QString configFile;
 
-    tesseract::TessBaseAPI *tessApi;
+    // Loaded languages that are not in use, the last used one at the end
+    QList<QPair<QString, tesseract::TessBaseAPI*>> freeApis;
+
+    // The last results. Language detection, the preview and the capture read the same image.
+    QList<QPair<QByteArray, Result>> lastResults;
+
     static const QMap<QString, QString> mapLang; // Key = Lang name, Value = Tesseract Code
     static const QMap<QString, QString> mapCode; // Key = Tesseract Code, Value = Lang name
     static const QMap<QString, QString> mapLangAlt; // Key = Alt Lang name, Value = Lang name

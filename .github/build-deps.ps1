@@ -17,6 +17,17 @@ Get-Source https://codeload.github.com/tesseract-ocr/tesseract/tar.gz/refs/tags/
 Get-Source https://github.com/openssl/openssl/releases/download/OpenSSL_1_1_1w/openssl-1.1.1w.tar.gz openssl.tgz cf3098950cb4d853ad95c0841f1f9c6d3dc102dccfcacd521d93925208b76ac8
 foreach ($file in 'leptonica', 'tesseract', 'openssl') { tar -xf "$file.tgz" }
 
+function Edit-Source($file, $old, $new) {
+    $text = [IO.File]::ReadAllText("$work\$file")
+    if (-not $text.Contains($old)) { throw "Not found in ${file}: $old" }
+    [IO.File]::WriteAllText("$work\$file", $text.Replace($old, $new))
+}
+# Read a line again with inverted colors only if most of it is unreadable, as Tesseract 5 does.
+# Capture2Text removes dark backgrounds itself, and this doubled the time of text with words in another language.
+Edit-Source tesseract-4.0.0\src\lstm\lstmrecognizer.cpp 'if (invert && pos_min < 0.5) {' 'if (invert && pos_mean < 0.7) {'
+# Capture2Text reads with several languages at the same time. More threads inside each one would slow them down.
+Edit-Source tesseract-4.0.0\CMakeLists.txt ' /openmp' ''
+
 # Image formats for Leptonica. TIFF is required: screenshots are passed to Leptonica as TIFF.
 $vcpkg = $env:VCPKG_INSTALLATION_ROOT
 & "$vcpkg\vcpkg.exe" install tiff libpng libjpeg-turbo zlib --triplet x64-windows-release "--x-install-root=$work\vcpkg"
