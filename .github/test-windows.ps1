@@ -1,8 +1,9 @@
 # End-to-end test of a packaged build: command line OCR, then a real screen capture
 # with the hotkey and the mouse, then the AI panel of the popup.
-param([string]$Dist, [string]$Output)
+param([string]$Dist, [string]$Output, [string]$SpeechTest)
 $ErrorActionPreference = 'Stop'
 $Dist = (Resolve-Path $Dist).Path
+$SpeechTest = (Resolve-Path $SpeechTest).Path
 $Output = (New-Item -ItemType Directory -Force $Output).FullName
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms, System.Security, UIAutomationClient, UIAutomationTypes
 Add-Type -Namespace Win -Name Input -MemberDefinition @'
@@ -155,6 +156,20 @@ foreach ($sample in (Get-Content -Raw -Encoding UTF8 "$PSScriptRoot\short-sample
 }
 Assert 'automatic language detection of a few words' ($wrong.Count -eq 0) "Wrong: $($wrong -join ', ')"
 
+# AI voices, with the same code, DLL and model as the app. The WAV files are in the test output.
+Copy-Item $SpeechTest "$Dist\speech-test.exe"
+foreach ($language in 'Arabic', 'English', 'Russian', 'Japanese') {
+    [IO.File]::WriteAllText("$Output\speech.txt", $samples.$language)
+    $wav = "$Output\speech-$language.wav"
+    $result = & "$Dist\speech-test.exe" $language F1 0 "$Output\speech.txt" $wav
+    $bytes = if (Test-Path $wav) { [IO.File]::ReadAllBytes($wav) } else { @() }
+    $peak = 0
+    for ($i = 44; $i + 1 -lt $bytes.Length; $i += 50) { $peak = [Math]::Max($peak, [Math]::Abs([int][BitConverter]::ToInt16($bytes, $i))) }
+    $seconds = ($bytes.Length - 44) / 88200
+    Assert "AI voice in $language" ($LASTEXITCODE -eq 0 -and $seconds -gt 3 -and $seconds -lt 20 -and $peak -gt 3000) "$result, peak $peak"
+}
+Remove-Item "$Dist\speech-test.exe"
+
 # 2. Screen capture: hotkey, mouse, OCR, popup, clipboard
 $script:window = $null
 try {
@@ -186,6 +201,20 @@ try {
     $status = Wait-For 'the HTTPS answer' { $l = Get-Control 'labelAiStatus'; if ($l -and $l.Current.Name -match 'error|OpenSSL') { $l.Current.Name } } 70
     Save-Screen 'https'
     Assert 'HTTPS request' ($status -match '401') "'$status'"
+
+    # The app chooses an AI voice by itself. Without a sound device, it must say so and keep running.
+    Start-App "[Speech]`r`nEnable=true`r`n"
+    [void](Invoke-Capture)
+    $byName = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty), 'Capture2Text - AI voice'
+    $speech = Wait-For 'the AI voice' {
+        $script:app.Refresh()
+        if ($script:app.Modules.ModuleName -contains 'onnxruntime.dll') { 'speaking' }
+        elseif ([Windows.Automation.AutomationElement]::RootElement.FindFirst('Descendants', $byName)) { 'no sound device' }
+    } 30
+    Save-Screen 'ai-voice'
+    Start-Sleep 5
+    $ini = Get-Content -Raw "$env:APPDATA\Capture2Text\Capture2Text.ini"
+    Assert 'AI voice in the app' (-not $script:app.HasExited -and $ini -match 'English\\Voice=F1') $speech
 
     # 3. AI panel with a real local server, only if Ollama is running
     $models = try { (Invoke-RestMethod http://127.0.0.1:11434/api/tags).models.name } catch { $null }

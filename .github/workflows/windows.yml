@@ -63,6 +63,16 @@ jobs:
         if: steps.languages.outputs.cache-hit != 'true'
         run: .github/download-languages.ps1 C:\tessdata
 
+      - id: speech
+        uses: actions/cache@v4
+        with:
+          path: C:\speech
+          key: speech-${{ hashFiles('.github/speech.sha256', '.github/speech-notice.txt', '.github/download-speech.ps1') }}
+
+      - name: Download the AI voices
+        if: steps.speech.outputs.cache-hit != 'true'
+        run: .github/download-speech.ps1 C:\speech
+
       - name: Build Capture2Text
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
@@ -71,9 +81,13 @@ jobs:
             New-Item -ItemType Directory "$env:RUNNER_TEMP\$config" | Set-Location
             & "$env:QT\bin\qmake.exe" "$src\Capture2Text.pro" CONFIG+=release CONFIG+=$config `
               "DEPS_INCLUDEPATH=C:/deps/include/tesseract C:/deps/include/leptonica" `
-              "DEPS_LIBS=C:/deps/lib/tesseract40.lib C:/deps/lib/leptonica-1.74.4.lib"
+              "DEPS_LIBS=C:/deps/lib/tesseract40.lib C:/deps/lib/leptonica-1.74.4.lib" `
+              "ONNX_INCLUDEPATH=C:/speech/include"
             nmake /nologo
           }
+          New-Item -ItemType Directory "$env:RUNNER_TEMP\speech-test" | Set-Location
+          & "$env:QT\bin\qmake.exe" "$src\.github\speech-test\speech-test.pro" CONFIG+=release "ONNX_INCLUDEPATH=C:/speech/include"
+          nmake /nologo
 
       - name: Package
         run: |
@@ -85,6 +99,8 @@ jobs:
           Copy-Item "$env:DEPS\bin\*.dll" $dist
           Copy-Item "$env:VCToolsRedistDir\x64\Microsoft.VC*.CRT\*.dll", "$env:VCToolsRedistDir\x64\Microsoft.VC*.OpenMP\*.dll" $dist
           Copy-Item -Recurse C:\tessdata $dist
+          Copy-Item -Recurse C:\speech\speech $dist
+          Copy-Item C:\speech\onnxruntime.dll $dist
 
       # A large download, so not on every push to master
       - name: Start Ollama
@@ -98,7 +114,7 @@ jobs:
 
       - name: Test
         shell: powershell
-        run: .github/test-windows.ps1 dist\Capture2Text test-output
+        run: .github/test-windows.ps1 dist\Capture2Text test-output "$env:RUNNER_TEMP\speech-test\release\speech-test.exe"
 
       - uses: actions/upload-artifact@v4
         if: always()

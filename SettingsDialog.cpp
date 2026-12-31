@@ -22,6 +22,7 @@ along with Capture2Text.  If not, see <http://www.gnu.org/licenses/>.
 #include <QUrl>
 #include <QDebug>
 #include <QFileDialog>
+#include <QStandardItemModel>
 #include <QTextToSpeech>
 
 #include "LangDetector.h"
@@ -32,6 +33,7 @@ along with Capture2Text.  If not, see <http://www.gnu.org/licenses/>.
 #include "ui_SettingsDialog.h"
 #include "UtilsCommon.h"
 #include "Speech.h"
+#include "AiVoice.h"
 
 SettingsDialog::SettingsDialog(QWidget *parent) :
     QDialog(parent),
@@ -88,6 +90,17 @@ void SettingsDialog::init()
     ui->comboBoxReplaceLang->addItems(OcrEngine::getInstalledLangs());
 
     ui->comboBoxTranslateSeparator->addItems(QStringList() << "Space" << "Tab" << "Line Break" << "Comma" << "Semicolon" << "Pipe");
+
+    foreach (const QString &voice, AiVoice::getVoices())
+    {
+        ui->comboBoxSpeechVoice->addItem("AI - " + AiVoice::getDisplayName(voice), QStringList() << Speech::aiLocale << voice);
+    }
+
+    // The AI voices have a fixed pitch
+    connect(ui->comboBoxSpeechVoice, &QComboBox::currentTextChanged, this, [this]
+    {
+        ui->horizontalSliderSpeechPitch->setEnabled(ui->comboBoxSpeechVoice->currentData().toStringList().value(0) != Speech::aiLocale);
+    });
 
     QTextToSpeech speech;
     QVector<QLocale> locales = speech.availableLocales();
@@ -688,6 +701,15 @@ void SettingsDialog::setSpeechInfo(QString lang)
 
     Settings::getSpeechInfo(lang, locale, voice, rate, pitch);
 
+    // The AI voices do not speak all languages
+    for(int i = 0; i < ui->comboBoxSpeechVoice->count(); i++)
+    {
+        if(ui->comboBoxSpeechVoice->itemData(i).toStringList().at(0) == Speech::aiLocale)
+        {
+            qobject_cast<QStandardItemModel*>(ui->comboBoxSpeechVoice->model())->item(i)->setEnabled(AiVoice::supportsLang(lang));
+        }
+    }
+
     bool voiceSet = false;
 
     // Try to set voice based on saved data
@@ -716,6 +738,7 @@ void SettingsDialog::setSpeechInfo(QString lang)
 void SettingsDialog::on_pushButtonSpeechPreview_clicked()
 {
     Speech::getInstance().sayText(ui->lineEditSpeechPreview->text(),
+            ui->comboBoxSpeechLang->currentText(),
             ui->comboBoxSpeechVoice->currentData().toStringList().at(0),
             ui->comboBoxSpeechVoice->currentData().toStringList().at(1),
             ui->horizontalSliderSpeechVolume->value(),

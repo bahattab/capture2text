@@ -42,7 +42,7 @@ int main(int argc, char *argv[])
     QCoreApplication::setOrganizationName("Capture2Text");
     QCoreApplication::setOrganizationDomain("Capture2Text.com");
     QCoreApplication::setApplicationName("Capture2Text");
-    QCoreApplication::setApplicationVersion("4.8.1");
+    QCoreApplication::setApplicationVersion("4.9.0");
 
 #ifndef CLI_BUILD
     if(argc > 1)
