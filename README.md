@@ -3,8 +3,8 @@
 Capture2Text lets you OCR a part of the screen with a keyboard shortcut. The text is saved to the
 clipboard, shown in a popup window, or both. It can also be translated, read aloud, and processed with AI.
 
-This repository contains the Windows source code of Capture2Text **v4.6.3** plus the AI feature
-described below. The earlier macOS port, based on v4.6.2, is still available in the git history.
+This repository contains the Windows source code of Capture2Text **v4.7.0**: the original v4.6.3 plus the
+AI feature described below. Ready-to-run packages are on the [releases page](../../releases). The earlier macOS port, based on v4.6.2, is still available in the git history.
 
 ## AI text processing
 
@@ -102,6 +102,9 @@ the libraries (`.github/build-deps.ps1`), builds and tests the program, and offe
 package, `Capture2Text-win64`, for download on the page of each run. The package contains all languages of
 the [SourceForge project](https://sourceforge.net/projects/capture2text/files/Dictionaries/) (about 1.2 GB
 unpacked), with the newer English and Arabic files of the Tesseract project. You can delete the files that you do not need from its `tessdata` folder.
+
+To publish a release, set the version in `main.cpp` and push a tag with the same number, for example
+`v4.7.0`. The workflow then builds, tests and publishes the package.
 
 Adding `CONFIG+=console` builds the command line version, `Capture2Text_CLI`. It does not include the
 AI feature.
