@@ -36,7 +36,7 @@ along with Capture2Text.  If not, see <http://www.gnu.org/licenses/>.
 #include <elscore.h>
 #include <elssrvc.h>
 
-// The languages of each script that Tesseract can detect. The first one is tried first.
+// The languages of each script. The first one is tried first. osd.traineddata cannot detect all of these scripts.
 // All other languages use the Latin script.
 static const QMap<QString, QStringList> scriptLangs =
 {
@@ -156,7 +156,7 @@ QStringList LangDetector::detectScripts(PIX *pixs)
     }
 
     // Script detection needs more characters than a word or two, so repeat short text
-    const int minHeight = 600;
+    const int minHeight = 1500;
     int repeat = qBound(1, minHeight / qMax(1, (int)pixs->h), 12);
     PIX *repeated = pixCreate(pixs->w, pixs->h * repeat, pixs->d);
 
@@ -212,13 +212,13 @@ QStringList LangDetector::detectScripts(PIX *pixs)
     return scripts.mid(0, 3);
 }
 
-// Returns an empty string if the language is unknown or not in langs
-QString LangDetector::detectTextLang(QString text, QStringList langs)
+// Returns the languages in langs that the text may be in, the most likely one first
+QStringList LangDetector::detectTextLangs(QString text, QStringList langs)
 {
     // Too few letters to be sure
     if(text.count(QRegularExpression("\\p{L}")) < 15)
     {
-        return "";
+        return QStringList();
     }
 
     MAPPING_ENUM_OPTIONS options;
@@ -232,22 +232,34 @@ QString LangDetector::detectTextLang(QString text, QStringList langs)
     if(FAILED(MappingGetServices(&options, &services, &serviceCount)) || serviceCount == 0)
     {
         qDebug() << "Windows language detection is not available";
-        return "";
+        return QStringList();
     }
 
     MAPPING_PROPERTY_BAG bag;
     ZeroMemory(&bag, sizeof(bag));
     bag.Size = sizeof(bag);
 
-    QString result;
+    QStringList result;
 
     if(SUCCEEDED(MappingRecognizeText(services, (LPCWSTR)text.utf16(), text.length(), 0, nullptr, &bag)))
     {
-        if(bag.dwRangesCount > 0)
+        if(bag.dwRangesCount > 0 && bag.prgResultRanges[0].pData != nullptr)
         {
             // Null-separated list of language codes, the most likely one first
-            QString code = QString::fromWCharArray((const wchar_t*)bag.prgResultRanges[0].pData).section('-', 0, 0);
-            result = textLangNames.value(code, QLocale::languageToString(QLocale(code).language()));
+            const wchar_t *code = (const wchar_t*)bag.prgResultRanges[0].pData;
+
+            while(*code != 0)
+            {
+                QString name = QString::fromWCharArray(code).section('-', 0, 0);
+                QString lang = textLangNames.value(name, QLocale::languageToString(QLocale(name).language()));
+
+                if(langs.contains(lang))
+                {
+                    result.append(lang);
+                }
+
+                code += wcslen(code) + 1;
+            }
         }
 
         MappingFreePropertyBag(&bag);
@@ -255,7 +267,7 @@ QString LangDetector::detectTextLang(QString text, QStringList langs)
 
     MappingFreeServices(services);
 
-    return langs.contains(result) ? result : "";
+    return result;
 }
 
 void LangDetector::detect(PIX *pixs, OcrEngine &ocrEngine)
@@ -269,9 +281,17 @@ void LangDetector::detect(PIX *pixs, OcrEngine &ocrEngine)
     {
         QStringList langs = getInstalledLangsOfScript(script);
 
-        if(script == "Han")
+        if(script == "Han" || script == "Japanese")
         {
-            // Simplified and Traditional have different characters, so confidence tells them apart
+            // These scripts share characters, so confidence tells their languages apart
+            langs = getInstalledLangsOfScript("Japanese") + getInstalledLangsOfScript("Han");
+
+            // The previous language wins a tie
+            if(langs.removeAll(previousLang) > 0)
+            {
+                langs.prepend(previousLang);
+            }
+
             candidates.append(langs);
         }
         else
@@ -280,9 +300,11 @@ void LangDetector::detect(PIX *pixs, OcrEngine &ocrEngine)
         }
     }
 
+    candidates.removeDuplicates();
+
     QString bestLang = previousLang;
     QString bestText;
-    int bestConfidence = -1;
+    int bestConfidence = 0;
 
     for(const QString &lang : candidates)
     {
@@ -307,12 +329,43 @@ void LangDetector::detect(PIX *pixs, OcrEngine &ocrEngine)
 
         if(script != "Han" && langs.contains(bestLang) && langs.length() > 1)
         {
-            QString textLang = detectTextLang(bestText, langs);
+            QStringList textLangs = detectTextLangs(bestText, langs);
 
-            if(!textLang.isEmpty())
+            // Text that was read as the wrong language misleads the detection. In these scripts, the right
+            // language is the one with the most confidence. In others, it is not: Arabic is too confident.
+            if(script == "Latin" || script == "Cyrillic")
             {
-                bestLang = textLang;
+                // Text in the right language reaches this confidence if it is clear, so do not try more languages
+                const int enoughConfidence = 95;
+                const int maxLangs = 8;
+
+                for(const QString &lang : textLangs.mid(0, maxLangs))
+                {
+                    if(lang != bestLang && ocrEngine.setLang(lang))
+                    {
+                        ocrEngine.performOcr(pixs, false);
+
+                        // The most likely language wins a tie
+                        if(ocrEngine.getConfidence() > bestConfidence
+                                || (lang == textLangs[0] && ocrEngine.getConfidence() == bestConfidence))
+                        {
+                            bestConfidence = ocrEngine.getConfidence();
+                            bestLang = lang;
+                        }
+                    }
+
+                    if(bestConfidence >= enoughConfidence)
+                    {
+                        break;
+                    }
+                }
             }
+            else if(!textLangs.isEmpty())
+            {
+                bestLang = textLangs[0];
+            }
+
+            break;
         }
     }
 

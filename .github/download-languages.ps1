@@ -1,6 +1,7 @@
 # Downloads every language of the Capture2Text project on SourceForge into $Target.
 # The languages in newer-languages.sha256 are replaced by the newer, more accurate files of the Tesseract project.
 # Basque is not in that list, because its newer file is much less accurate.
+# osd.traineddata is not a language: the app uses it to detect the script of a text.
 param([string]$Target)
 $ErrorActionPreference = 'Stop'
 $zips = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\languages"
@@ -29,6 +30,6 @@ Get-Content "$PSScriptRoot\newer-languages.sha256" | ForEach-Object -ThrottleLim
 }
 
 $expected = (Get-Content "$PSScriptRoot\languages.sha256").Count
-$count = (Get-ChildItem "$Target\*.traineddata").Count
+$count = (Get-ChildItem "$Target\*.traineddata" -Exclude osd.traineddata).Count
 if ($count -ne $expected) { throw "Expected $expected languages, got $count" }
 Write-Host "$count languages"

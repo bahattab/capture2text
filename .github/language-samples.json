@@ -1,0 +1,20 @@
+{
+  "Arabic": "يعمل البرنامج على التقاط النص من الشاشة وتحويله إلى نص قابل للتحرير بسهولة وسرعة",
+  "Persian": "این برنامه متن را از صفحه نمایش می‌گیرد و آن را به متن قابل ویرایش تبدیل می‌کند",
+  "Urdu": "یہ پروگرام اسکرین سے متن حاصل کرتا ہے اور اسے قابل تدوین متن میں تبدیل کرتا ہے",
+  "English": "The program captures text from the screen and converts it to editable text quickly",
+  "French": "Le programme capture le texte affiché à l'écran et le convertit en texte modifiable très rapidement",
+  "German": "Das Programm erfasst Text vom Bildschirm und wandelt ihn schnell in bearbeitbaren Text für Benutzer um",
+  "Spanish": "El programa captura el texto de la pantalla y lo convierte rápidamente en texto editable para el usuario",
+  "Turkish": "Program ekrandaki metni yakalar ve kullanıcı için hızlı bir şekilde düzenlenebilir metne dönüştürür",
+  "Russian": "Программа захватывает текст с экрана и быстро преобразует его в редактируемый текст",
+  "Ukrainian": "Програма захоплює текст з екрана і швидко перетворює його на текст, який можна редагувати",
+  "Greek": "Το πρόγραμμα καταγράφει το κείμενο από την οθόνη και το μετατρέπει σε επεξεργάσιμο κείμενο",
+  "Hebrew": "התוכנית לוכדת טקסט מהמסך וממירה אותו לטקסט שניתן לערוך במהירות ובקלות",
+  "Hindi": "यह प्रोग्राम स्क्रीन से पाठ लेता है और उसे संपादन योग्य पाठ में जल्दी बदल देता है",
+  "Thai": "โปรแกรมจับข้อความจากหน้าจอและแปลงเป็นข้อความที่แก้ไขได้อย่างรวดเร็ว",
+  "Japanese": "このプログラムは画面から文字を読み取り、編集できるテキストにすばやく変換します",
+  "Chinese - Simplified": "该程序从屏幕上捕获文本并将其快速转换为可编辑的文本供用户使用",
+  "Chinese - Traditional": "該程式從螢幕上擷取文字並將其快速轉換為可編輯的文字供使用者使用",
+  "Korean": "이 프로그램은 화면에서 텍스트를 캡처하여 편집 가능한 텍스트로 빠르게 변환합니다"
+}

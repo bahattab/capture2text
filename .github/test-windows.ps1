@@ -90,31 +90,69 @@ function Invoke-Ai {
     (Get-Control 'pushButtonAiRun').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
 }
 
+function Save-TextImage($string, $file, $width, $height, $fontSize, $fontName = 'Arial') {
+    $bmp = New-Object Drawing.Bitmap $width, $height
+    $g = [Drawing.Graphics]::FromImage($bmp)
+    $g.Clear([Drawing.Color]::White)
+    $g.DrawString($string, (New-Object Drawing.Font $fontName, $fontSize), [Drawing.Brushes]::Black,
+        (New-Object Drawing.RectangleF 10, 30, ($width - 20), ($height - 40)))
+    $bmp.Save($file); $g.Dispose(); $bmp.Dispose()
+}
+
+# A white window with one line of text, in the area that Invoke-Capture captures
+function Show-Text($string) {
+    if ($script:window) { $script:window.Kill() }
+    $code = @"
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+`$f = New-Object Windows.Forms.Form -Property @{ FormBorderStyle='None'; StartPosition='Manual'; Location='100,100'; Size='720,180'; BackColor='White' }
+`$f.Controls.Add((New-Object Windows.Forms.Label -Property @{ Text='$string'; Font=(New-Object Drawing.Font 'Arial', 32); Location='20,60'; AutoSize=`$true }))
+[Windows.Forms.Application]::Run(`$f)
+"@
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($code))
+    $script:window = Start-Process powershell -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-EncodedCommand', $encoded
+    Start-Sleep 4
+}
+
 # 1. Command line OCR
-$bmp = New-Object Drawing.Bitmap 700, 120
-$g = [Drawing.Graphics]::FromImage($bmp)
-$g.Clear([Drawing.Color]::White)
-$g.DrawString($text, (New-Object Drawing.Font 'Arial', 32), [Drawing.Brushes]::Black, 10, 30)
-$bmp.Save("$Output\input.png"); $g.Dispose(); $bmp.Dispose()
+Save-TextImage $text "$Output\input.png" 700 120 32
 $cli = (& "$Dist\Capture2Text_CLI.exe" -l English -i "$Output\input.png" | Out-String).Trim()
 Assert 'command line OCR' ($cli -eq $text) "'$cli'"
 
 # Every language file must appear in the app and load
 $languages = @(& "$Dist\Capture2Text_CLI.exe" --show-languages | Select-Object -Skip 1 | Where-Object { $_ })
-$files = @(Get-ChildItem "$Dist\tessdata\*.traineddata")
+$files = @(Get-ChildItem "$Dist\tessdata\*.traineddata" -Exclude osd.traineddata)
 Assert 'all languages are listed' ($languages.Count -eq $files.Count) "$($languages.Count) of $($files.Count)"
 $failed = @($languages | Where-Object { & "$Dist\Capture2Text_CLI.exe" -l $_ -i "$Output\input.png" | Out-Null; $LASTEXITCODE -ne 0 })
 Assert 'all languages load' ($failed.Count -eq 0) ($failed -join ', ')
 
+# Automatic language detection. The samples are in 18 languages and 11 scripts
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+$samples = Get-Content -Raw -Encoding UTF8 "$PSScriptRoot\language-samples.json" | ConvertFrom-Json
+$wrong = @()
+foreach ($sample in $samples.PSObject.Properties) {
+    $image = "$Output\language-$($sample.Name).png"
+    # Arial has no Chinese characters, and Windows takes those of Simplified Chinese from two different fonts
+    $font = if ($sample.Name -eq 'Chinese - Simplified') { 'Microsoft YaHei' } else { 'Arial' }
+    Save-TextImage $sample.Value $image 700 160 16 $font
+    $time = Measure-Command { $script:line = (& "$Dist\Capture2Text_CLI.exe" -l Automatic --output-format '${language}|${capture}' -i $image | Out-String).Trim() }
+    $detected = $script:line.Split('|')[0]
+    Write-Host "$($sample.Name): $detected, $([int]$time.TotalMilliseconds) ms, $($script:line.Split('|')[1])"
+    if ($detected -ne $sample.Name) { $wrong += $sample.Name }
+}
+Assert 'automatic language detection' ($wrong.Count -eq 0) "Wrong: $($wrong -join ', ')"
+
 # 2. Screen capture: hotkey, mouse, OCR, popup, clipboard
-$window = Start-Process powershell -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', @"
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-`$f = New-Object Windows.Forms.Form -Property @{ FormBorderStyle='None'; StartPosition='Manual'; Location='100,100'; Size='720,180'; BackColor='White' }
-`$f.Controls.Add((New-Object Windows.Forms.Label -Property @{ Text='$text'; Font=(New-Object Drawing.Font 'Arial', 32); Location='20,60'; AutoSize=`$true }))
-[Windows.Forms.Application]::Run(`$f)
-"@
+$script:window = $null
 try {
-    Start-Sleep 4
+    # The app is set to English, and must find out that this is Russian
+    $russian = $samples.Russian.Split(' ')[0, 1] -join ' '
+    Show-Text $russian
+    Start-App "[OCR]`r`nLanguage=English`r`n"
+    $captured = Invoke-Capture
+    Save-Screen 'automatic-language'
+    Assert 'screen capture with automatic language' ($captured -eq $russian) "'$captured'"
+
+    Show-Text $text
 
     # A wrong key must reach the real server over HTTPS, which proves that the OpenSSL DLLs work
     $key = [Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes('invalid-key'), $null, 'CurrentUser')
@@ -140,5 +178,5 @@ try {
     } else { Write-Host 'skipped: Ollama is not running' }
 } finally {
     if ($script:app -and -not $script:app.HasExited) { $script:app.Kill() }
-    $window.Kill()
+    if ($script:window) { $script:window.Kill() }
 }
