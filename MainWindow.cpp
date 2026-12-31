@@ -760,6 +760,8 @@ void MainWindow::settingsAccepted()
 
     actionSaveToClipboard->setChecked(Settings::getOutputClipboard());
     actionShowPopupWindow->setChecked(Settings::getOutputShowPopup());
+
+    popupDialog.reloadAiPresets();
 }
 
 void MainWindow::selectOutputClipboardFromMenu()

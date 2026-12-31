@@ -27,6 +27,7 @@ along with Capture2Text.  If not, see <http://www.gnu.org/licenses/>.
 #include <QSize>
 #include <QTextToSpeech>
 
+#include "AiClient.h"
 #include "Hotkey.h"
 #include "PostProcess.h"
 
@@ -309,6 +310,35 @@ public:
     static const int defaultSpeechPitch = 0;
     static void getSpeechInfo(QString ocrLang, QString &locale, QString &voice, int &rate, int &pitch);
     static void setSpeechInfo(QString ocrLang, QString locale, QString voice, int rate, int pitch);
+
+    static const QString defaultAiEngine;
+    static QString getAiEngine() { return QSettings().value("AI/Engine", defaultAiEngine).toString(); }
+    static void setAiEngine(QString value) { QSettings().setValue("AI/Engine", value); }
+
+    // The keys are encrypted for the current Windows user
+    static QString getAiApiKey(QString engineId);
+    static void setAiApiKey(QString engineId, QString value);
+
+    static QStringList getAiModels(QString engineId) { return QSettings().value("AI/" + engineId + "/Models").toStringList(); }
+    static void setAiModels(QString engineId, QStringList value) { QSettings().setValue("AI/" + engineId + "/Models", value); }
+
+    static const int defaultAiTimeout = 60000;
+    static int getAiTimeout() { return QSettings().value("AI/Timeout", defaultAiTimeout).toInt(); }
+    static void setAiTimeout(int value) { QSettings().setValue("AI/Timeout", value); }
+
+    static QString getAiAboutUser() { return QSettings().value("AI/AboutUser").toString(); }
+    static void setAiAboutUser(QString value) { QSettings().setValue("AI/AboutUser", value); }
+
+    static QString getAiResponseStyle() { return QSettings().value("AI/ResponseStyle").toString(); }
+    static void setAiResponseStyle(QString value) { QSettings().setValue("AI/ResponseStyle", value); }
+
+    static QList<AiPreset> getAiPresets();
+    static void setAiPresets(QList<AiPreset> value) { QSettings().setValue("AI/Presets", AiPreset::listToJson(value)); }
+
+    static QString getAiLastPreset() { return QSettings().value("AI/LastPreset").toString(); }
+    static void setAiLastPreset(QString value) { QSettings().setValue("AI/LastPreset", value); }
+
+    static AiConfig getAiConfig(QString engineId);
 
     static bool getMiscShowWelcome() { return QSettings().value("Misc/ShowWelcome", true).toBool(); }
     static void setMiscShowWelcome(bool value) { QSettings().setValue("Misc/ShowWelcome", value); }

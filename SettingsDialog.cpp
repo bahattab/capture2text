@@ -58,6 +58,7 @@ void SettingsDialog::init()
     ui->listWidgetTabs->addItem("Replace");
     ui->listWidgetTabs->addItem("Translate");
     ui->listWidgetTabs->addItem("Speech");
+    ui->listWidgetTabs->addItem("AI");
 
     ui->listWidgetTabs->setCurrentRow(0);
 
@@ -193,6 +194,8 @@ void SettingsDialog::showEvent(QShowEvent *event)
     ui->checkBoxSpeechEnable->setChecked(Settings::getSpeechEnable());
     ui->horizontalSliderSpeechVolume->setValue(Settings::getSpeechVolume());
     setSpeechInfo(Settings::getOcrLang());
+
+    ui->tabAi->load();
 }
 
 
@@ -385,6 +388,8 @@ void SettingsDialog::on_SettingsDialog_accepted()
     Settings::setSpeechEnable(ui->checkBoxSpeechEnable->isChecked());
     Settings::setSpeechVolume(ui->horizontalSliderSpeechVolume->value());
     saveSpeechInfo(lastSpeechLang);
+
+    ui->tabAi->save();
 }
 
 void SettingsDialog::on_pushButtonCaptureBoxBackgroundColor_clicked()

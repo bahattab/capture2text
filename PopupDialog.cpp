@@ -21,6 +21,7 @@ along with Capture2Text.  If not, see <http://www.gnu.org/licenses/>.
 #include <QDebug>
 #include <QSize>
 #include <QPalette>
+#include <QTextDocumentFragment>
 #include "PopupDialog.h"
 #include "ui_PopupDialog.h"
 #include "Settings.h"
@@ -61,6 +62,9 @@ PopupDialog::PopupDialog(QWidget *parent) :
     ui->plainTextEditTranslation->hide();
 
     connect(&translate, &Translate::translationComplete, this, &PopupDialog::translationComplete);
+    connect(&aiClient, &AiClient::processed, this, &PopupDialog::aiProcessed);
+
+    resetAi();
 }
 
 PopupDialog::~PopupDialog()
@@ -72,6 +76,8 @@ void PopupDialog::showEvent(QShowEvent *)
 {
     ui->plainTextEditOcrText->setFont(Settings::getOutputPopupFont());
     ui->plainTextEditTranslation->setFont(Settings::getOutputPopupFont());
+    ui->plainTextEditAi->setFont(Settings::getOutputPopupFont());
+    reloadAiPresets();
 }
 
 void PopupDialog::setTopmost(bool topmost)
@@ -95,6 +101,7 @@ void PopupDialog::setTopmost(bool topmost)
 
 void PopupDialog::setText(QString ocrText, QString translation)
 {
+    resetAi();
     ui->plainTextEditOcrText->setPlainText(ocrText);
 
     if(translation.length() > 0)
@@ -144,6 +151,7 @@ void PopupDialog::on_PopupDialog_accepted()
 void PopupDialog::on_PopupDialog_finished(int)
 {
     Settings::setOutputPopupWindowSize(QSize(width(), height()));
+    resetAi();
 }
 
 void PopupDialog::on_checkBoxTopmost_toggled(bool checked)
@@ -162,6 +170,7 @@ void PopupDialog::on_labelFont_linkActivated(const QString &)
     QFont font = UtilsCommon::pickFont(ui->plainTextEditOcrText->font());
     ui->plainTextEditOcrText->setFont(font);
     ui->plainTextEditTranslation->setFont(font);
+    ui->plainTextEditAi->setFont(font);
     Settings::setOutputPopupFont(font);
 }
 
@@ -222,4 +231,95 @@ void PopupDialog::on_pushButtonSpeech_clicked()
     }
 
     Speech::getInstance().sayText(text);
+}
+
+void PopupDialog::reloadAiPresets()
+{
+    QString current = ui->comboBoxAiPreset->currentText();
+
+    if(current.isEmpty())
+    {
+        current = Settings::getAiLastPreset();
+    }
+
+    aiPresets = Settings::getAiPresets();
+    ui->comboBoxAiPreset->clear();
+
+    for(const AiPreset &preset : aiPresets)
+    {
+        ui->comboBoxAiPreset->addItem(preset.label);
+    }
+
+    ui->comboBoxAiPreset->setCurrentIndex(qMax(ui->comboBoxAiPreset->findText(current), 0));
+}
+
+void PopupDialog::on_pushButtonAiRun_clicked()
+{
+    if(aiClient.isBusy())
+    {
+        resetAi();
+        return;
+    }
+
+    int index = ui->comboBoxAiPreset->currentIndex();
+
+    if(index < 0)
+    {
+        setAiResult("", tr("There are no presets. Add one in Settings > AI."));
+        return;
+    }
+
+    aiCursor = ui->plainTextEditOcrText->textCursor();
+
+    if(!aiCursor.hasSelection())
+    {
+        aiCursor.select(QTextCursor::Document);
+    }
+
+    QString text = aiCursor.selection().toPlainText();
+
+    if(text.trimmed().isEmpty())
+    {
+        setAiResult("", tr("There is no text to process."));
+        return;
+    }
+
+    Settings::setAiLastPreset(aiPresets[index].label);
+    setAiResult("", tr("Waiting for %1...").arg(AiClient::getEngine(Settings::getAiEngine()).name));
+    ui->pushButtonAiRun->setText(tr("Cancel"));
+    aiClient.process(Settings::getAiConfig(Settings::getAiEngine()), aiPresets[index], text);
+}
+
+void PopupDialog::aiProcessed(QString result, QString error)
+{
+    ui->pushButtonAiRun->setText(tr("Run AI"));
+    setAiResult(result, error);
+}
+
+void PopupDialog::setAiResult(QString result, QString status)
+{
+    ui->plainTextEditAi->setPlainText(result);
+    ui->plainTextEditAi->setVisible(!result.isEmpty());
+    ui->pushButtonAiCopy->setVisible(!result.isEmpty());
+    ui->pushButtonAiReplace->setVisible(!result.isEmpty());
+    ui->labelAiStatus->setText(status);
+    ui->labelAiStatus->setVisible(!status.isEmpty());
+}
+
+void PopupDialog::resetAi()
+{
+    aiClient.cancel();
+    aiProcessed("", "");
+}
+
+void PopupDialog::on_pushButtonAiCopy_clicked()
+{
+    QApplication::clipboard()->setText(ui->plainTextEditAi->toPlainText());
+}
+
+void PopupDialog::on_pushButtonAiReplace_clicked()
+{
+    // Can be undone with Ctrl+Z
+    aiCursor.insertText(ui->plainTextEditAi->toPlainText());
+    setAiResult("", "");
 }

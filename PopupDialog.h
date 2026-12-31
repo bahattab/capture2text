@@ -21,6 +21,8 @@ along with Capture2Text.  If not, see <http://www.gnu.org/licenses/>.
 #define POPUPDIALOG_H
 
 #include <QDialog>
+#include <QTextCursor>
+#include "AiClient.h"
 #include "Translate.h"
 
 namespace Ui {
@@ -37,6 +39,7 @@ public:
     void setText(QString ocrText, QString translation);
     QString getOcrText();
     void setTopmost(bool topmost);
+    void reloadAiPresets();
 
 private slots:
     void on_PopupDialog_accepted();
@@ -49,15 +52,27 @@ private slots:
 
     void on_pushButtonSpeech_clicked();
 
+    void on_pushButtonAiRun_clicked();
+
+    void on_pushButtonAiCopy_clicked();
+
+    void on_pushButtonAiReplace_clicked();
+
 protected:
     void showEvent(QShowEvent *event);
 
 private:
     void translationComplete(QString phrase, QString translation, bool error);
+    void aiProcessed(QString result, QString error);
+    void setAiResult(QString result, QString status);
+    void resetAi();
 
     Ui::PopupDialog *ui;
     bool settingTopmost;
     Translate translate;
+    AiClient aiClient;
+    QList<AiPreset> aiPresets;
+    QTextCursor aiCursor; // The part of the captured text that was sent to the AI
 };
 
 #endif // POPUPDIALOG_H

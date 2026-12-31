@@ -62,6 +62,10 @@ HEADERS  += \
 
 !console {
     SOURCES += \
+        AiClient.cpp \
+        AiPreset.cpp \
+        AiPresetDialog.cpp \
+        AiSettingsWidget.cpp \
         MainWindow.cpp \
         SettingsDialog.cpp \
         Settings.cpp \
@@ -79,6 +83,10 @@ HEADERS  += \
         Speech.cpp
 
     HEADERS  += \
+        AiClient.h \
+        AiPreset.h \
+        AiPresetDialog.h \
+        AiSettingsWidget.h \
         MainWindow.h \
         RunGuard.h \
         SettingsDialog.h \
@@ -98,6 +106,8 @@ HEADERS  += \
         Speech.h
 
     FORMS    += \
+        AiPresetDialog.ui \
+        AiSettingsWidget.ui \
         SettingsDialog.ui \
         PopupDialog.ui \
         HotkeyWidget.ui \
@@ -134,6 +144,9 @@ bits32 {
 
 LIBS += -lpvt.cppan.demo.danbloomberg.leptonica-1.74.4
 LIBS += -luser32
+
+# Used to encrypt the AI API keys
+!console: LIBS += -lcrypt32
 
 !console {
     RESOURCES += \

@@ -2123,11 +2123,18 @@ C:\Anaconda3\python.exe &quot;C:\Scripts\test.py&quot; &quot;${capture}&quot; &q
        </item>
       </layout>
      </widget>
+     <widget class="AiSettingsWidget" name="tabAi"/>
     </widget>
    </item>
   </layout>
  </widget>
  <customwidgets>
+  <customwidget>
+   <class>AiSettingsWidget</class>
+   <extends>QWidget</extends>
+   <header>AiSettingsWidget.h</header>
+   <container>1</container>
+  </customwidget>
   <customwidget>
    <class>SampleBox</class>
    <extends>QWidget</extends>

@@ -1,10 +1,102 @@
-# capture2textmac
+# Capture2Text
 
-dependency
-Qhotkey
+Capture2Text lets you OCR a part of the screen with a keyboard shortcut. The text is saved to the
+clipboard, shown in a popup window, or both. It can also be translated, read aloud, and processed with AI.
 
-port to Windows
-you only need to edit the pro file.
+This repository contains the Windows source code of Capture2Text **v4.6.3** plus the AI feature
+described below. The earlier macOS port, based on v4.6.2, is still available in the git history.
 
-port to Linux
-you only need to edit the pro file change the function for mouse monitoring.
+## AI text processing
+
+Captured text can be corrected, summarized, translated or rewritten by an AI engine.
+
+### Engines
+
+| Engine | API key | Notes |
+| --- | --- | --- |
+| [OpenAI](https://platform.openai.com/api-keys) | Required | |
+| [Anthropic (Claude)](https://platform.claude.com/settings/keys) | Required | |
+| [OpenRouter](https://openrouter.ai/keys) | Required | Gives access to the models of many providers |
+| [Ollama](https://ollama.com) | Not needed | Runs on your computer, `http://127.0.0.1:11434` |
+| [GPT4All](https://www.nomic.ai/gpt4all) | Not needed | Runs on your computer, `http://127.0.0.1:4891`. Turn on *Settings > Application > Advanced > Enable Local API Server* in GPT4All |
+
+### Setup
+
+1. Right-click the tray icon and select *Settings...*, then *AI*.
+2. On the *Engine* tab, select an engine. The *Visit* button opens the page where you can get an API key
+   or the software.
+3. Enter your API key, if the engine needs one.
+4. Click *Refresh*. This tests the connection and lists the available models.
+5. Click *OK*.
+
+### Usage
+
+1. Turn on *Show Popup Window* in the tray menu and capture some text.
+2. In the popup window, select a preset and click *Run AI*. To process only a part of the text, select
+   that part first. Click *Cancel* to stop waiting.
+3. *Copy result* copies the result to the clipboard. *Use result* replaces the captured text with it
+   (undo with Ctrl+Z).
+
+### Custom presets
+
+The *Custom presets* tab contains 20 ready-made presets, such as *Correct grammar*, *Summarize* and
+*Translate to Arabic*. You can add, edit and delete presets, or go back to the original ones with
+*Reset to defaults*.
+
+A preset has a label and an instruction ("prompt"). Under *Advanced* you can also set its model. *Auto* uses:
+
+| Engine | Model used for *Auto* |
+| --- | --- |
+| OpenAI | `chat-latest` |
+| Anthropic | The newest Opus model that is available to your API key |
+| OpenRouter | `openrouter/auto`, which selects a model for each request |
+| Ollama, GPT4All | The first model in the list |
+
+A preset with its own model only works with engines that offer that model.
+
+### Custom instructions
+
+On the *Custom instructions* tab you can describe yourself and how you would like the engine to respond.
+Both texts are sent with every AI request.
+
+### Privacy and cost
+
+- Text is sent only when you click *Run AI*. It goes to the selected engine, together with the
+  instruction of the preset and your custom instructions. With Ollama and GPT4All it stays on your
+  computer, unless you use a model that is hosted elsewhere.
+- API providers may charge you for each request.
+- API keys are stored in the settings file, encrypted for your Windows user account. If you copy the
+  settings to another computer or user account, you have to enter the keys again.
+
+### Troubleshooting
+
+- **"OpenSSL libraries are missing"**: put the OpenSSL DLLs that match your Qt version next to
+  `Capture2Text.exe`. The message shows the required version.
+- **Timeouts**: models that run on your own computer can be slow. Increase *Timeout* on the *Engine* tab.
+- **Other server address**: set `BaseUrl` for the engine in the settings file (`Capture2Text.ini`), for example:
+
+  ```ini
+  [AI]
+  Ollama\BaseUrl=http://192.168.1.10:11434/v1
+  ```
+
+## Building
+
+Requirements:
+
+- Windows and Visual C++
+- Qt 5 with the Network, Widgets and TextToSpeech modules
+- Tesseract 4.0 and Leptonica 1.74.4
+- OpenSSL DLLs at run time, for the AI engines that use HTTPS
+
+`Capture2Text.pro` contains the include and library paths of the original author (`E:\Dev\cpp\...`).
+Change them to match your computer, then build the project with Qt Creator or qmake.
+
+Adding `CONFIG+=console` builds the command line version, `Capture2Text_CLI`. It does not include the
+AI feature.
+
+The Tesseract language files (`*.traineddata`) belong in a `tessdata` folder next to the executable.
+
+## License
+
+GNU General Public License, version 3 or later. Capture2Text was created by Christopher Brochtrup.

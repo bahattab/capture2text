@@ -19,6 +19,9 @@ along with Capture2Text.  If not, see <http://www.gnu.org/licenses/>.
 
 #include <QTextToSpeech>
 
+#include <windows.h>
+#include <wincrypt.h>
+
 #include "Settings.h"
 #include "PostProcess.h"
 
@@ -58,6 +61,8 @@ const QColor Settings::defaultPreviewBorderColor(128, 128, 128, 255);
 const QString Settings::defaultPreviewPosition("Fixed - Top Left");
 const QColor Settings::defaultPreviewTextColor(200, 200, 200, 255);
 const QFont Settings::defaultPreviewTextFont("Arial", 16);
+
+const QString Settings::defaultAiEngine("OpenRouter");
 
 QList<Replacement> Settings::getOcrReplacementList(QString lang)
 {
@@ -177,4 +182,81 @@ QString Settings::separatorToStr(QString separator)
     else if(separator == "Semicolon") return ";";
     else if(separator == "Pipe") return "|";
     else return " ";
+}
+
+QString Settings::getAiApiKey(QString engineId)
+{
+    QByteArray data = QByteArray::fromBase64(QSettings().value("AI/" + engineId + "/ApiKey").toByteArray());
+
+    if(data.isEmpty())
+    {
+        return "";
+    }
+
+    DATA_BLOB in = { (DWORD)data.size(), (BYTE*)data.data() };
+    DATA_BLOB out = { 0, nullptr };
+
+    // Fails if the settings were copied from another computer or user
+    if(!CryptUnprotectData(&in, nullptr, nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out))
+    {
+        return "";
+    }
+
+    QString value = QString::fromUtf8((const char*)out.pbData, (int)out.cbData);
+    LocalFree(out.pbData);
+
+    return value;
+}
+
+void Settings::setAiApiKey(QString engineId, QString value)
+{
+    QString settingsKey = "AI/" + engineId + "/ApiKey";
+
+    if(value == getAiApiKey(engineId))
+    {
+        return;
+    }
+
+    if(value.isEmpty())
+    {
+        QSettings().remove(settingsKey);
+        return;
+    }
+
+    QByteArray data = value.toUtf8();
+    DATA_BLOB in = { (DWORD)data.size(), (BYTE*)data.data() };
+    DATA_BLOB out = { 0, nullptr };
+
+    // Never fall back to storing the key unencrypted
+    if(CryptProtectData(&in, nullptr, nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out))
+    {
+        QByteArray encrypted((const char*)out.pbData, (int)out.cbData);
+        QSettings().setValue(settingsKey, encrypted.toBase64());
+        LocalFree(out.pbData);
+    }
+}
+
+QList<AiPreset> Settings::getAiPresets()
+{
+    QSettings settings;
+
+    if(!settings.contains("AI/Presets"))
+    {
+        return AiPreset::getDefaults();
+    }
+
+    return AiPreset::jsonToList(settings.value("AI/Presets").toString());
+}
+
+AiConfig Settings::getAiConfig(QString engineId)
+{
+    AiConfig config;
+    config.engineId = engineId;
+    config.apiKey = getAiApiKey(engineId);
+    config.baseUrl = QSettings().value("AI/" + engineId + "/BaseUrl").toString();
+    config.aboutUser = getAiAboutUser();
+    config.responseStyle = getAiResponseStyle();
+    config.timeoutMillisec = getAiTimeout();
+
+    return config;
 }
