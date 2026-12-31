@@ -47,8 +47,11 @@ function Start-App($ini) {
     New-Item -ItemType Directory -Force "$env:APPDATA\Capture2Text" | Out-Null
     "[Misc]`r`nShowWelcome=false`r`n$ini" | Set-Content -Encoding ASCII "$env:APPDATA\Capture2Text\Capture2Text.ini"
     $script:app = Start-Process "$Dist\Capture2Text.exe" -PassThru
-    Start-Sleep 4
-    Assert 'the app is running' (-not $script:app.HasExited) ''
+    # The app saves its version at the end of its start, after it has registered the hotkeys
+    $started = Get-Date
+    [void](Wait-For 'the app to start' { Select-String -Quiet 'Version=' "$env:APPDATA\Capture2Text\Capture2Text.ini" } 60)
+    Start-Sleep 1
+    Assert 'the app is running' (-not $script:app.HasExited) "Start took $([int]((Get-Date) - $started).TotalSeconds) s"
 }
 
 function Get-Popup {
