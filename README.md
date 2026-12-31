@@ -103,6 +103,8 @@ Capture2Text detects the language of the text at each capture. You do not have t
 - Short text, with fewer than 15 letters, does not show which language of a script it is. Capture2Text then keeps
   the last language if it uses that script. The script of only one or two short words can also be wrong.
 - It works best with one language per capture, and makes a capture a little slower.
+- These languages have scripts that cannot be detected, so select them yourself: Amharic, Burmese, Central Khmer,
+  Cherokee, Dzongkha, Georgian, Gujarati, Inuktitut, Lao, Odiya, Panjabi, Sinhala, Syriac, Tibetan and Tigrinya.
 
 To use one language only, right-click the tray icon, click *OCR Language* and select the language. This and the
 quick-access shortcuts turn the detection off. Select *Automatic* to turn it on again. A wrong language gives

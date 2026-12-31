@@ -36,7 +36,7 @@ along with Capture2Text.  If not, see <http://www.gnu.org/licenses/>.
 #include <elscore.h>
 #include <elssrvc.h>
 
-// The languages of each script that Tesseract can detect. The first one is tried first.
+// The languages of each script. The first one is tried first. osd.traineddata cannot detect all of these scripts.
 // All other languages use the Latin script.
 static const QMap<QString, QStringList> scriptLangs =
 {
