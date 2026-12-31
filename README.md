@@ -3,8 +3,198 @@
 Capture2Text lets you OCR a part of the screen with a keyboard shortcut. The text is saved to the
 clipboard, shown in a popup window, or both. It can also be translated, read aloud, and processed with AI.
 
-This repository contains the Windows source code of Capture2Text **v4.6.3** plus the AI feature
-described below. The earlier macOS port, based on v4.6.2, is still available in the git history.
+Forked from cb4960 "[Capture2Text](https://sourceforge.net/projects/capture2text/)".
+
+This repository contains the Windows source code of Capture2Text **v4.7.0**: the original v4.6.3 plus the
+AI feature described below. See [Credits](#credits) for the origin of the code. Ready-to-run packages are on
+the [releases page](../../releases). The earlier macOS port, based on v4.6.2, is still available in the git
+history.
+
+![How it works: select a part of the screen, OCR the selection, save the text to the clipboard](docs/images/Conceptual_Illustration.png)
+
+## Features
+
+- OCR of any part of the screen with a keyboard shortcut
+- 106 OCR language files, including Arabic, Chinese, English, French, German, Japanese, Korean, Russian and Spanish
+- Automatic capture of a line of text or a comic book speech bubble
+- Translation with Google Translate
+- Text-to-speech
+- [AI text processing](#ai-text-processing) (new, not part of the original program)
+- Many options: shortcuts, colors, output, text replacements and more
+- Graphical and command line versions
+- No installation required
+
+## Getting started
+
+The original program supports Windows 7, 8, 8.1 and 10. The package of this repository is for 64-bit Windows.
+
+1. Unzip the package.
+2. Double-click `Capture2Text.exe`. The Capture2Text icon appears at the bottom right of the screen. If you do
+   not see it, click the *Show hidden icons* arrow.
+
+There is no installer or uninstaller. To remove Capture2Text, delete its folder.
+
+### Additional OCR languages
+
+The package of this repository already contains all the languages. To add a language to a smaller package:
+
+1. Download the [language file](https://sourceforge.net/projects/capture2text/files/Dictionaries/).
+2. Unzip it and move all its files to the `tessdata` folder.
+3. Restart Capture2Text.
+
+![The tessdata folder is next to Capture2Text.exe](docs/images/Tessdata_Folder.png)
+
+## Capturing text
+
+| Shortcut | Action |
+| --- | --- |
+| Windows + Q | Standard capture |
+| Windows + R | Capture the last area again |
+| Windows + E | Capture a line of text |
+| Windows + W | Capture a line of text, starting at the mouse pointer |
+| Windows + S | Capture a speech bubble |
+| Windows + 1, 2, 3 | Switch to a quick-access language |
+| Windows + O | Change the text orientation (Chinese and Japanese) |
+
+### Standard capture
+
+1. Move the mouse pointer to the top-left corner of the text.
+2. Press Windows + Q.
+3. Move the mouse to resize the blue capture box over the text. Hold down the right mouse button and drag to
+   move the entire box.
+4. Press Windows + Q again, left-click, or press Enter.
+
+The text is placed in the clipboard and appears in a popup window. You can turn off either one.
+
+![Capture box over the text](docs/images/Standard_OCR_Capture.png)
+
+For Chinese and Japanese, you can set the text orientation to vertical, horizontal or auto. *Auto* uses
+horizontal when the capture is more than twice as wide as it is high, and vertical otherwise. Capture2Text tries
+to remove furigana from Japanese text.
+
+### Text line capture
+
+Move the mouse pointer on or near a line of text and press Windows + E. Capture2Text outlines the line that is
+closest to the pointer and saves its text to the clipboard.
+
+![Text line capture](docs/images/Text_Line_OCR_Capture.png)
+
+### Forward text line capture
+
+Move the mouse pointer on or near a character and press Windows + W. Capture2Text captures the line from that
+character onwards.
+
+![Forward text line capture](docs/images/Forward_Text_Line_OCR_Capture.png)
+
+### Bubble capture
+
+Move the mouse pointer to an empty part of a comic book speech or thought bubble, not on the text, and press
+Windows + S. The bubble must be completely enclosed.
+
+![Bubble capture](docs/images/Bubble_OCR_Capture.png)
+
+### OCR language
+
+Select the language of the text before you capture it: right-click the tray icon, click *OCR Language* and
+select the language. A wrong language gives garbage characters.
+
+![OCR Language in the tray menu](docs/images/Tray_OCR_Language.png)
+
+## Translation
+
+1. Right-click the tray icon, select *Settings...* and then *Translate*.
+2. Check *Append translation to clipboard*, *Show translation in popup window*, or both.
+3. Select the language to translate to for each OCR language.
+
+Translation requires Internet access. OCR languages without translation support are not in the list.
+
+![Translate settings](docs/images/Settings_Translate.png)
+
+![Translation in the popup window](docs/images/Translation_Popup.png)
+
+## Settings
+
+Right-click the tray icon and select *Settings...*. Hover over the label of an option to see an explanation. The
+screenshots show the original program. This version also has an *AI* page, see
+[AI text processing](#ai-text-processing).
+
+![Tray menu](docs/images/Tray.png)
+
+### Hotkeys
+
+The key and modifiers of each shortcut. To turn off a shortcut, select *\<Unmapped\>*.
+
+![Hotkeys settings](docs/images/Settings_Hotkeys.png)
+
+### OCR 1
+
+- **Current OCR Language**: the active OCR language. You can also select it in the tray menu.
+- **Quick-Access Languages**: the languages of the Windows + 1, 2 and 3 shortcuts.
+- **Whitelist**: the captured text contains only these characters.
+- **Blacklist**: the captured text never contains these characters.
+- **Text Orientation**: used only for Chinese and Japanese, see [Standard capture](#standard-capture).
+- **Tesseract Config File**: for advanced users, a configuration file for the Tesseract OCR engine.
+- **Trim capture**: trims the captured image to the text and adds a thin border. This makes the accuracy more
+  consistent and may improve it.
+- **Deskew capture**: tries to straighten slanted text.
+
+![OCR 1 settings](docs/images/Settings_OCR1.png)
+
+### OCR 2
+
+Options of the text line, forward text line and bubble captures.
+
+![OCR 2 settings](docs/images/Settings_OCR2.png)
+
+### Capture Box
+
+The colors of the capture box. To change the transparency, change *Alpha channel* in the color dialog.
+
+![Capture Box settings](docs/images/Settings_Capture_Box.png)
+
+### Preview
+
+The position, colors and font of the preview. Uncheck *Show Preview Box* to turn it off.
+
+![Preview settings](docs/images/Settings_Preview.png)
+
+### Output
+
+- **Save to clipboard**: saves the captured text to the clipboard.
+- **Show popup window**: shows the captured text in a popup window.
+- **Keep line breaks**: keeps the line breaks of the captured text.
+- **Logging**: saves all captures to a file. The format can contain `${capture}`, `${translation}`,
+  `${timestamp}`, `${linebreak}` and `${tab}`. The default is `${capture}${linebreak}`.
+- **Call Executable**: for advanced users, starts a program after each capture. The command can contain
+  `${capture}`, `${translation}` and `${timestamp}`, for example:
+
+  ```bat
+  C:\Anaconda3\python.exe "C:\Scripts\test.py" "${capture}" "${translation}"
+  ```
+
+![Output settings](docs/images/Settings_Output.png)
+
+![Popup window](docs/images/Popup.png)
+
+### Replace
+
+Replaces the text on the left with the text on the right. Regular expressions are supported, and each OCR
+language has its own replacements.
+
+![Replace settings](docs/images/Settings_Replace.png)
+
+### Speech
+
+- **Enable Text-to-speech**: adds a *Say* button to the popup window, if a voice is selected.
+- **Volume**: the volume for all languages.
+- **OCR Language**: the language that the options below apply to.
+- **Rate**, **Pitch** and **Voice**: the voice options. Select *\<Disabled\>* as the voice to turn off speech for
+  this language only.
+- **Preview**: plays the sample text.
+
+![Speech settings](docs/images/Settings_Speech.png)
+
+![Say button in the popup window](docs/images/Popup_Speech.png)
 
 ## AI text processing
 
@@ -80,23 +270,101 @@ Both texts are sent with every AI request.
   Ollama\BaseUrl=http://192.168.1.10:11434/v1
   ```
 
+## Command line
+
+`Capture2Text_CLI.exe` reads text from image files or a part of the screen:
+
+```bat
+Capture2Text_CLI.exe --screen-rect "400 200 600 300"
+Capture2Text_CLI.exe --vertical -l "Chinese - Simplified" -i img1.png
+Capture2Text_CLI.exe -i img1.png -i img2.jpg -o result.txt
+Capture2Text_CLI.exe -l Japanese -f "C:\Temp\image_files.txt"
+Capture2Text_CLI.exe --show-languages
+```
+
+| Option | Description |
+| --- | --- |
+| `-?`, `-h`, `--help` | Show the help |
+| `-v`, `--version` | Show the version |
+| `-i`, `--image <file>` | Image file to read. Can be used several times |
+| `-f`, `--images-file <file>` | File with the paths of the image files, one per line |
+| `-s`, `--screen-rect <"x1 y1 x2 y2">` | Part of the screen to read |
+| `-l`, `--language <language>` | OCR language, case-sensitive. The default is `English` |
+| `-w`, `--show-languages` | Show the installed languages |
+| `-t`, `--vertical` | The text is vertical |
+| `-b`, `--line-breaks` | Keep the line breaks |
+| `-o`, `--output-file <file>` | Write the text to this file instead of the console |
+| `--output-file-append` | Append to the output file |
+| `--output-format <format>` | Can contain `${capture}`, `${linebreak}`, `${tab}`, `${timestamp}` and `${file}`. The default is `${capture}${linebreak}` |
+| `--clipboard` | Copy the text to the clipboard |
+| `--whitelist <characters>` | Recognize only these characters |
+| `--blacklist <characters>` | Never recognize these characters |
+| `--trim-capture` | Trim the image to the text and add a thin border |
+| `--deskew` | Try to straighten slanted text |
+| `--scale-factor <factor>` | Scale factor for the image, 0.71 to 5.0. The default is 3.5 |
+| `--tess-config-file <file>` | Tesseract configuration file |
+| `-d`, `--debug` | Save the captured and processed images |
+| `--debug-timestamp` | Add a timestamp to the names of these images |
+
+`Capture2Text.exe` has the option `--portable`. It keeps the settings file next to the program instead of in
+`%appdata%\Capture2Text`.
+
+## Questions and problems
+
+- **The text is garbage**: select the correct OCR language.
+- **A language is not in the menu**: see [Additional OCR languages](#additional-ocr-languages).
+- **The tray icon is not visible**: click the *Show hidden icons* arrow. Right-click the icon to open the menu.
+- **Nothing works**: check that you have unzipped the package and that your antivirus software does not block
+  Capture2Text. Then restart the computer.
+- **Restore the default settings**: exit Capture2Text and delete the settings file in `%appdata%\Capture2Text`.
+
 ## Building
 
 Requirements:
 
 - Windows and Visual C++
 - Qt 5 with the Network, Widgets and TextToSpeech modules
-- Tesseract 4.0 and Leptonica 1.74.4
+- Tesseract 4.0.0 (final release, not a development version) and Leptonica 1.74.4 (with TIFF support)
 - OpenSSL DLLs at run time, for the AI engines that use HTTPS
 
-`Capture2Text.pro` contains the include and library paths of the original author (`E:\Dev\cpp\...`).
-Change them to match your computer, then build the project with Qt Creator or qmake.
+Pass the paths of your Tesseract and Leptonica to qmake. Without them, `Capture2Text.pro` uses the paths
+of the original author (`E:\Dev\cpp\...`).
+
+```bat
+qmake Capture2Text.pro "DEPS_INCLUDEPATH=C:/deps/include/tesseract C:/deps/include/leptonica" "DEPS_LIBS=C:/deps/lib/tesseract40.lib C:/deps/lib/leptonica-1.74.4.lib"
+nmake release
+```
+
+The [*Windows build*](../../actions/workflows/windows.yml) workflow does all of this on GitHub: it compiles
+the libraries (`.github/build-deps.ps1`), builds and tests the program, and offers a ready-to-run 64-bit
+package, `Capture2Text-win64`, for download on the page of each run. The package contains all languages of
+the [SourceForge project](https://sourceforge.net/projects/capture2text/files/Dictionaries/). For
+99 of the 106, it has the newer files of the Tesseract project instead, because they are more accurate. You
+can delete the files that you do not need from its `tessdata` folder.
+
+Average share of wrong characters in 90 languages, measured with Tesseract 4.0.0 on two short, clean
+computer-made images per language: 8.4% with the SourceForge files, 1.3% with the newer files. Expect more
+errors in small, blurred or decorative text. No OCR program reads every text without errors.
+
+To publish a release, set the version in `main.cpp` and push a tag with the same number, for example
+`v4.7.0`. The workflow then builds, tests and publishes the package.
 
 Adding `CONFIG+=console` builds the command line version, `Capture2Text_CLI`. It does not include the
 AI feature.
 
 The Tesseract language files (`*.traineddata`) belong in a `tessdata` folder next to the executable.
 
+## Credits
+
+- **Original program:** Capture2Text was created by Christopher Brochtrup (cb4960 on SourceForge), who holds the copyright to the
+  original code. This repository uses the source code of v4.6.3 published at
+  <https://sourceforge.net/projects/capture2text/>.
+- **Documentation:** the screenshots in `docs/images`, and the information about the original features, come from
+  that page and from the [original website](https://capture2text.sourceforge.net/).
+- **New additions:** the features added after v4.6.3, such as the AI text processing, were added by
+  [@bahattab](https://github.com/bahattab). They are not part of the original project, and its author is
+  not responsible for them.
+
 ## License
 
-GNU General Public License, version 3 or later. Capture2Text was created by Christopher Brochtrup.
+GNU General Public License, version 3 or later, the same license as the original project.

@@ -139,6 +139,7 @@ bool CommandLine::process(QCoreApplication &app)
 
     QCommandLineOption langOption(QStringList() << "l" << "language",
                                   "OCR language to use. Case-sensitive. Default is \"English\". "
+                                  "Use \"Automatic\" to detect the language. "
                                   "Use the --show-languages option to list installed OCR languages.",
                                   "language", "English");
     parser.addOption(langOption);
@@ -265,6 +266,13 @@ bool CommandLine::process(QCoreApplication &app)
     QString tessConfigFile = parser.value(tessConfigFileOption);
     QString lang = parser.value(langOption);
 
+    autoLang = (lang == LangDetector::automatic && LangDetector::isAvailable());
+
+    if(autoLang)
+    {
+        lang = OcrEngine::isLangInstalled("English") ? "English" : OcrEngine::getFirstInstalledLang();
+    }
+
     imagePreprocessor.setVerticalOrientation(verticalOrientation);
     imagePreprocessor.setRemoveFurigana(UtilsLang::languageSupportsFurigana(lang));
 
@@ -369,6 +377,26 @@ void CommandLine::ocrScreenRectAndOutput(QRect rect)
     outputOcrText(ocrText);
 }
 
+// Set the OCR language to the language of the image if "-l Automatic" is used
+void CommandLine::detectLang(PIX *inPixs)
+{
+    if(!autoLang || inPixs == nullptr)
+    {
+        return;
+    }
+
+    imagePreprocessor.setRemoveFurigana(false);
+    PIX *pixs = imagePreprocessor.processImage(inPixs, false, false);
+
+    if(pixs != nullptr)
+    {
+        langDetector.detect(pixs, *ocrEngine);
+        pixDestroy(&pixs);
+    }
+
+    imagePreprocessor.setRemoveFurigana(UtilsLang::languageSupportsFurigana(ocrEngine->getLang()));
+}
+
 QString CommandLine::ocrScreenRect(QRect rect)
 {
     QImage img = UtilsImg::takeScreenshot(rect);
@@ -385,6 +413,7 @@ QString CommandLine::ocrScreenRect(QRect rect)
     }
 
     PIX *inPixs = imagePreprocessor.convertImageToPix(img);
+    detectLang(inPixs);
     PIX *pixs = imagePreprocessor.processImage(inPixs, preprocessDeskew, preprocessTrim);
     pixDestroy(&inPixs);
 
@@ -515,6 +544,7 @@ QString CommandLine::ocrImageFile(QString img)
     }
 
     PIX *inPixs = imagePreprocessor.convertImageToPix(img);
+    detectLang(inPixs);
     PIX *pixs = imagePreprocessor.processImage(inPixs, preprocessDeskew, preprocessTrim);
     pixDestroy(&inPixs);
 

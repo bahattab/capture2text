@@ -106,6 +106,10 @@ public:
     static QString getOcrLang() { return QSettings().value("OCR/Language", defaultOcrLang).toString(); }
     static void setOcrLang(QString value) { QSettings().setValue("OCR/Language", value); }
 
+    static const bool defaultOcrAutoLang = true;
+    static bool getOcrAutoLang() { return QSettings().value("OCR/AutoLanguage", defaultOcrAutoLang).toBool(); }
+    static void setOcrAutoLang(bool value) { QSettings().setValue("OCR/AutoLanguage", value); }
+
     static const QString defaultOcrQuickAccessLang1;
     static QString getOcrQuickAccessLang1() { return QSettings().value("OCR/QuickAccessLang1", defaultOcrQuickAccessLang1).toString(); }
     static void setOcrQuickAccessLang1(QString value) { QSettings().setValue("OCR/QuickAccessLang1", value); }

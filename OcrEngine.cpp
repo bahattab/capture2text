@@ -142,9 +142,10 @@ bool OcrEngine::setLang(QString lang)
 
     QByteArray langCodeByteArray = langCode.toLocal8Bit();
 
-    QString exeDirpath = QCoreApplication::applicationDirPath() + QDir::separator();
+    // Tesseract 4.0.0 expects the tessdata folder itself, earlier versions its parent
+    QString tessdataPath = QCoreApplication::applicationDirPath() + QDir::separator() + "tessdata";
 
-    if (tessApi->Init(exeDirpath.toLocal8Bit().constData(), langCodeByteArray.constData()))
+    if (tessApi->Init(tessdataPath.toLocal8Bit().constData(), langCodeByteArray.constData()))
     {
         qDebug() << "Unable to initialize OCR language: " << lang;
         mutex.unlock();
@@ -217,6 +218,7 @@ QString OcrEngine::performOcr(PIX *pixs, bool singleTextLine)
 
     char *outText = tessApi->GetUTF8Text();
     QString ocrText(outText);
+    confidence = tessApi->MeanTextConf();
 
     tessApi->Clear();
 
@@ -301,7 +303,7 @@ QMap<QString, QString> OcrEngine::populateLangMap()
     map.insert("Kazakh", "kaz");
     map.insert("Kirghiz", "kir");
     map.insert("Korean", "kor");
-    map.insert("Kurukh", "kru");
+    map.insert("Kurdish", "kur");
     map.insert("Lao", "lao");
     map.insert("Latin", "lat");
     map.insert("Latvian", "lav");

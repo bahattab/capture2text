@@ -1,0 +1,134 @@
+name: Windows build
+
+on:
+  push:
+    branches: [master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DEPS: C:\deps
+  QT: C:\Qt\5.15.2\msvc2019_64
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Visual C++
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set" | ForEach-Object {
+            $name, $value = $_ -split '=', 2
+            if ($value -ne [Environment]::GetEnvironmentVariable($name)) { "$name=$value" >> $env:GITHUB_ENV }
+          }
+
+      - id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            C:\deps
+            C:\Qt
+          key: deps-${{ hashFiles('.github/build-deps.ps1') }}
+
+      - name: Build dependencies
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: .github/build-deps.ps1
+
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            C:\deps
+            C:\Qt
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+      - id: languages
+        uses: actions/cache@v4
+        with:
+          path: C:\tessdata
+          key: tessdata-${{ hashFiles('.github/*languages*') }}
+
+      - name: Download languages
+        if: steps.languages.outputs.cache-hit != 'true'
+        run: .github/download-languages.ps1 C:\tessdata
+
+      - name: Check that the tag matches the version of the app
+        if: github.ref_type == 'tag'
+        run: |
+          if (-not (Select-String -SimpleMatch "setApplicationVersion(`"$($env:GITHUB_REF_NAME.Substring(1))`")" main.cpp)) { throw 'main.cpp has another version' }
+
+      - name: Build Capture2Text
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $src = $PWD.Path
+          foreach ($config in 'gui', 'console') {
+            New-Item -ItemType Directory "$env:RUNNER_TEMP\$config" | Set-Location
+            & "$env:QT\bin\qmake.exe" "$src\Capture2Text.pro" CONFIG+=release CONFIG+=$config `
+              "DEPS_INCLUDEPATH=C:/deps/include/tesseract C:/deps/include/leptonica" `
+              "DEPS_LIBS=C:/deps/lib/tesseract40.lib C:/deps/lib/leptonica-1.74.4.lib"
+            nmake /nologo
+          }
+
+      - name: Package
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $dist = "$PWD\dist\Capture2Text"
+          New-Item -ItemType Directory $dist | Out-Null
+          Copy-Item "$env:RUNNER_TEMP\gui\release\Capture2Text.exe", "$env:RUNNER_TEMP\console\release\Capture2Text_CLI.exe" $dist
+          & "$env:QT\bin\windeployqt.exe" --release --no-compiler-runtime "$dist\Capture2Text.exe"
+          Copy-Item "$env:DEPS\bin\*.dll" $dist
+          Copy-Item "$env:VCToolsRedistDir\x64\Microsoft.VC*.CRT\*.dll", "$env:VCToolsRedistDir\x64\Microsoft.VC*.OpenMP\*.dll" $dist
+          Copy-Item -Recurse C:\tessdata $dist
+
+      # A large download, so not on every push to master
+      - name: Start Ollama
+        if: github.event_name != 'push'
+        run: |
+          curl.exe -fsSL --retry 3 -o "$env:RUNNER_TEMP\ollama.zip" https://github.com/ollama/ollama/releases/latest/download/ollama-windows-amd64.zip
+          Expand-Archive "$env:RUNNER_TEMP\ollama.zip" "$env:RUNNER_TEMP\ollama"
+          Start-Process "$env:RUNNER_TEMP\ollama\ollama.exe" serve -WindowStyle Hidden
+          Start-Sleep 5
+          & "$env:RUNNER_TEMP\ollama\ollama.exe" pull qwen2.5:0.5b
+
+      - name: Test
+        shell: powershell
+        run: .github/test-windows.ps1 dist\Capture2Text test-output
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-output
+          path: test-output
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Capture2Text-win64
+          path: dist
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Capture2Text-win64
+          path: dist
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          zip="Capture2Text_${GITHUB_REF_NAME}_64bit.zip"
+          (cd dist && zip -qr "../$zip" Capture2Text)
+          gh release create "$GITHUB_REF_NAME" "$zip" --title "Capture2Text $GITHUB_REF_NAME" --generate-notes
