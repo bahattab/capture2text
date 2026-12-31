@@ -1,0 +1,5 @@
+{
+  "Arabic": ["أضيفت إلى خاصية Text-to-speech", "اضغط على زر Settings ثم اختر Speech من القائمة", "يستخدم البرنامج Tesseract OCR لقراءة النص من الشاشة"],
+  "Russian": ["Откройте меню Settings и выберите Text-to-speech"],
+  "English": ["Click the زر الحفظ button to save the file"]
+}

@@ -75,7 +75,21 @@ function Start-App($ini) {
     $script:app = Start-Process "$Dist\Capture2Text.exe" -PassThru
     # The app saves its version at the end of its start, after it has registered the hotkeys
     $started = Get-Date
-    [void](Wait-For 'the app to start' { Select-String -Quiet 'Version=' "$env:APPDATA\Capture2Text\Capture2Text.ini" } 60)
+    # The app cannot replace its settings file while it is open here, so read it only once after each change
+    $script:readTime = $null
+    try {
+        [void](Wait-For 'the app to start' {
+            $time = (Get-ChildItem "$env:APPDATA\Capture2Text" -Filter Capture2Text.ini).LastWriteTime
+            if ($time -and $time -ne $script:readTime -and ((Get-Date) - $time).TotalSeconds -gt 1) {
+                $script:readTime = $time
+                Select-String -Quiet 'Version=' "$env:APPDATA\Capture2Text\Capture2Text.ini"
+            }
+        } 60)
+    } catch {
+        Write-Host "The app has exited: $($script:app.HasExited)"
+        Get-Content "$env:APPDATA\Capture2Text\Capture2Text.ini" | Where-Object { $_ -notmatch 'ApiKey' } | Out-Host
+        throw
+    }
     Start-Sleep 1
     Assert 'the app is running' (-not $script:app.HasExited) "Start took $([int]((Get-Date) - $started).TotalSeconds) s"
 }
@@ -139,22 +153,24 @@ function Invoke-Ai {
     (Get-Control 'pushButtonAiRun').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
 }
 
-function Save-TextImage($string, $file, $width, $height, $fontSize, $fontName = 'Arial') {
+function Save-TextImage($string, $file, $width, $height, $fontSize, $fontName = 'Arial', $rightToLeft = $false, $dark = $false) {
     $bmp = New-Object Drawing.Bitmap $width, $height
     $g = [Drawing.Graphics]::FromImage($bmp)
-    $g.Clear([Drawing.Color]::White)
-    $g.DrawString($string, (New-Object Drawing.Font $fontName, $fontSize), [Drawing.Brushes]::Black,
-        (New-Object Drawing.RectangleF 10, 30, ($width - 20), ($height - 40)))
+    $g.Clear($(if ($dark) { [Drawing.Color]::FromArgb(38, 38, 36) } else { [Drawing.Color]::White }))
+    $format = New-Object Drawing.StringFormat
+    if ($rightToLeft) { $format.FormatFlags = 'DirectionRightToLeft' }
+    $g.DrawString($string, (New-Object Drawing.Font $fontName, $fontSize), $(if ($dark) { [Drawing.Brushes]::White } else { [Drawing.Brushes]::Black }),
+        (New-Object Drawing.RectangleF 10, 30, ($width - 20), ($height - 40)), $format)
     $bmp.Save($file); $g.Dispose(); $bmp.Dispose()
 }
 
 # A white window with one line of text, in the area that Invoke-Capture captures
-function Show-Text($string, $fontName = 'Arial', $fontSize = 32) {
+function Show-Text($string, $fontName = 'Arial', $fontSize = 32, $rightToLeft = 'No') {
     if ($script:window) { $script:window.Kill() }
     $code = @"
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 `$f = New-Object Windows.Forms.Form -Property @{ FormBorderStyle='None'; StartPosition='Manual'; Location='100,100'; Size='720,180'; BackColor='White' }
-`$f.Controls.Add((New-Object Windows.Forms.Label -Property @{ Text='$string'; Font=(New-Object Drawing.Font '$fontName', $fontSize); Location='20,60'; AutoSize=`$true }))
+`$f.Controls.Add((New-Object Windows.Forms.Label -Property @{ Text='$string'; Font=(New-Object Drawing.Font '$fontName', $fontSize); Location='20,60'; AutoSize=`$true; RightToLeft='$rightToLeft' }))
 [Windows.Forms.Application]::Run(`$f)
 "@
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($code))
@@ -204,6 +220,26 @@ foreach ($sample in (Get-Content -Raw -Encoding UTF8 "$PSScriptRoot\short-sample
 }
 Assert 'automatic language detection of a few words' ($wrong.Count -eq 0) "Wrong: $($wrong -join ', ')"
 
+# Sentences with words in another language, on a light and a dark background
+$wrong = @()
+foreach ($sample in (Get-Content -Raw -Encoding UTF8 "$PSScriptRoot\mixed-samples.json" | ConvertFrom-Json).PSObject.Properties) {
+    foreach ($sentence in $sample.Value) {
+        foreach ($dark in $false, $true) {
+            Save-TextImage $sentence "$Output\mixed.png" 900 80 14 'Segoe UI' ($sample.Name -eq 'Arabic') $dark
+            $line = (& "$Dist\Capture2Text_CLI.exe" -l Automatic --output-format '${language}|${capture}' -i "$Output\mixed.png" | Out-String).Trim()
+            Write-Host "mixed, dark ${dark}: $line ($sentence)"
+            if ($line -ne "$($sample.Name)|$sentence") { $wrong += $sentence }
+        }
+    }
+}
+Assert 'sentences with words in another language' ($wrong.Count -eq 0) "Wrong: $($wrong -join ', ')"
+
+# The time for a paragraph, with the start of the program
+$paragraph = (@($samples.Arabic, $samples.English) * 4) -join "`n"
+Save-TextImage $paragraph "$Output\paragraph.png" 760 420 14 'Segoe UI'
+$time = Measure-Command { & "$Dist\Capture2Text_CLI.exe" -l Automatic -i "$Output\paragraph.png" | Out-Null }
+Assert 'time for a paragraph in two languages' ($time.TotalSeconds -lt 15) "$([Math]::Round($time.TotalSeconds, 1)) s"
+
 # AI voices, with the same code, DLL and model as the app. The WAV files are in the test output.
 Copy-Item $SpeechTest "$Dist\speech-test.exe"
 foreach ($language in 'Arabic', 'English', 'Russian', 'Japanese') {
@@ -233,6 +269,14 @@ try {
     $captured = Invoke-Capture
     Save-Screen 'automatic-language-short'
     Assert 'screen capture of a few words' ($captured -eq 'Enable Text-to-speech') "'$captured'"
+
+    # An Arabic sentence with an English word, after a capture in Russian
+    $mixed = (Get-Content -Raw -Encoding UTF8 "$PSScriptRoot\mixed-samples.json" | ConvertFrom-Json).Arabic[0]
+    Show-Text $mixed 'Segoe UI' 14 'Yes'
+    Start-App "[OCR]`r`nLanguage=Russian`r`n"
+    $captured = Invoke-Capture
+    Save-Screen 'mixed-languages'
+    Assert 'screen capture of two languages' ($captured -eq $mixed) "'$captured'"
 
     Show-Text $text
 

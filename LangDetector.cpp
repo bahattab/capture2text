@@ -273,17 +273,128 @@ QStringList LangDetector::detectTextLangs(QString text, QStringList langs)
     return result;
 }
 
+// Returns the middle of the highest gap between two lines of text near a row
+static int findGap(NUMA *rows, int nearRow, int distance)
+{
+    int bestGap = 0;
+    int bestRow = nearRow;
+    int gap = 0;
+
+    for(int row = nearRow - distance; row < nearRow + distance; row++)
+    {
+        int count = 0;
+        numaGetIValue(rows, row, &count);
+        gap = count == 0 ? gap + 1 : 0;
+
+        if(gap > bestGap)
+        {
+            bestGap = gap;
+            bestRow = row - gap / 2;
+        }
+    }
+
+    return bestRow;
+}
+
+// Returns a few lines from the middle of a long text, or the whole text
+static PIX *getSample(PIX *pixs)
+{
+    const int sampleHeight = 400;
+
+    if(pixs->h < (unsigned int)maxShortTextHeight)
+    {
+        return pixClone(pixs);
+    }
+
+    NUMA *rows = pixCountPixelsByRow(pixs, nullptr);
+    int top = findGap(rows, (pixs->h - sampleHeight) / 2, sampleHeight / 4);
+    int bottom = findGap(rows, (pixs->h + sampleHeight) / 2, sampleHeight / 4);
+    numaDestroy(&rows);
+
+    BOX *box = boxCreate(0, top, pixs->w, bottom - top);
+    PIX *sample = pixClipRectangle(pixs, box, nullptr);
+    boxDestroy(&box);
+
+    return sample;
+}
+
+static bool isSureWord(const OcrEngine::Word &word)
+{
+    static const QRegularExpression twoLetters("\\p{L}.*\\p{L}");
+    return word.confidence >= 85 && word.text.contains(twoLetters);
+}
+
+// Returns the number of words that the language reads without doubt, and their width
+static QPair<int, int> countSureWords(const OcrEngine::Result &result)
+{
+    QPair<int, int> count(0, 0);
+
+    for(const OcrEngine::Word &word : result.words)
+    {
+        if(isSureWord(word))
+        {
+            count.first++;
+            count.second += word.box.width();
+        }
+    }
+
+    return count;
+}
+
+// Returns whether the language reads at least this share of the text without doubt
+static bool isSure(const OcrEngine::Result &result, double share)
+{
+    int width = 0;
+    int sureWidth = 0;
+
+    for(const OcrEngine::Word &word : result.words)
+    {
+        width += word.box.width();
+        sureWidth += isSureWord(word) ? word.box.width() : 0;
+    }
+
+    return width > 0 && sureWidth >= width * share;
+}
+
+static bool isIn(const OcrEngine::Word &word, const QVector<QRect> &boxes)
+{
+    return std::any_of(boxes.begin(), boxes.end(), [&](const QRect &box) { return box.contains(word.box.center()); });
+}
+
+// Returns the confidence without the words in the boxes
+static int getConfidence(const OcrEngine::Result &result, const QVector<QRect> &ignoredBoxes)
+{
+    if(ignoredBoxes.isEmpty())
+    {
+        return result.confidence;
+    }
+
+    double sum = 0;
+    int width = 0;
+
+    for(const OcrEngine::Word &word : result.words)
+    {
+        if(!isIn(word, ignoredBoxes))
+        {
+            sum += word.confidence * word.box.width();
+            width += word.box.width();
+        }
+    }
+
+    return width > 0 ? qRound(sum / width) : 0;
+}
+
 void LangDetector::detect(PIX *pixs, OcrEngine &ocrEngine)
 {
     QMutexLocker locker(&mutex);
 
     const QString previousLang = ocrEngine.getLang();
     QString bestLang = previousLang;
-    QString bestText;
-    int bestConfidence = 0;
+    OcrEngine::Result best;
     QStringList triedLangs;
+    PIX *sample = getSample(pixs);
 
-    auto tryScript = [&](const QString &script)
+    auto getLangs = [&](const QString &script) -> QStringList
     {
         QStringList langs = getInstalledLangsOfScript(script);
 
@@ -297,56 +408,74 @@ void LangDetector::detect(PIX *pixs, OcrEngine &ocrEngine)
             {
                 langs.prepend(previousLang);
             }
-        }
-        else if(!langs.isEmpty())
-        {
-            langs = QStringList(langs.contains(previousLang) ? previousLang : langs[0]);
+
+            return langs;
         }
 
+        return langs.contains(previousLang) ? QStringList(previousLang) : langs.mid(0, 1);
+    };
+
+    auto useBest = [&](const QStringList &langs, const QMap<QString, OcrEngine::Result> &results)
+    {
         for(const QString &lang : langs)
         {
-            if(triedLangs.contains(lang) || (ocrEngine.getLang() != lang && !ocrEngine.setLang(lang)))
+            if(results[lang].confidence > best.confidence)
             {
-                continue;
-            }
-
-            triedLangs.append(lang);
-            QString text = ocrEngine.performOcr(pixs, false);
-
-            if(ocrEngine.getConfidence() > bestConfidence)
-            {
-                bestConfidence = ocrEngine.getConfidence();
+                best = results[lang];
                 bestLang = lang;
-                bestText = text;
             }
         }
     };
 
-    for(const QString &script : detectScripts(pixs))
+    // Many letters look the same in the first three scripts, so each can be read as another with some confidence
+    QStringList similarLangs = getLangs("Latin") + getLangs("Cyrillic") + getLangs("Greek");
+    QStringList rightToLeftLangs = getLangs("Arabic") + getLangs("Hebrew");
+    triedLangs = similarLangs + rightToLeftLangs;
+
+    QMap<QString, OcrEngine::Result> results = ocrEngine.recognize(sample, triedLangs);
+    const QMap<QString, OcrEngine::Result> firstResults = results;
+    useBest(similarLangs, results);
+
+    // Text in the wrong script has a lower confidence than this
+    const int readableConfidence = 75;
+
+    if(best.confidence < readableConfidence)
     {
-        tryScript(script);
+        useBest(rightToLeftLangs, results);
     }
 
-    // Script detection is often wrong about a few words, such as a menu item
-    if(pixs->h < maxShortTextHeight)
+    // A sentence in one language with words in another. Its language is the one that reads more words.
+    if(!isSure(best, 0.8))
     {
-        // Many letters look the same in these scripts, so each can be read as another with some confidence
-        for(const QString &script : {"Latin", "Cyrillic", "Greek"})
+        for(const QString &lang : triedLangs)
         {
-            tryScript(script);
-        }
-
-        // Text in the wrong script has a lower confidence than this. Do not try more scripts:
-        // others, such as Thai, can be confident about any text.
-        const int readableConfidence = 75;
-
-        for(const QString &script : {"Arabic", "Hebrew"})
-        {
-            if(bestConfidence < readableConfidence)
+            if(countSureWords(results[lang]) > countSureWords(best))
             {
-                tryScript(script);
+                best = results[lang];
+                bestLang = lang;
             }
         }
+    }
+
+    // Script detection takes longer, and is often wrong about a few words, such as a menu item. Do not try other
+    // scripts without it: some, such as Thai, can be confident about any text.
+    if(!isSure(best, 0.5) && (best.confidence < readableConfidence || rightToLeftLangs.contains(bestLang)))
+    {
+        QStringList langs;
+
+        for(const QString &script : detectScripts(sample))
+        {
+            for(const QString &lang : getLangs(script))
+            {
+                if(!triedLangs.contains(lang) && !langs.contains(lang))
+                {
+                    langs.append(lang);
+                }
+            }
+        }
+
+        useBest(langs, ocrEngine.recognize(sample, langs));
+        triedLangs += langs;
     }
 
     for(const QString &script : scriptLangs.keys() + QStringList("Latin"))
@@ -355,7 +484,32 @@ void LangDetector::detect(PIX *pixs, OcrEngine &ocrEngine)
 
         if(script != "Han" && langs.contains(bestLang) && langs.length() > 1)
         {
-            QStringList textLangs = detectTextLangs(bestText, langs);
+            // Words in another script say nothing about the language, but any language may misread them with confidence
+            QVector<QRect> otherBoxes;
+
+            for(const QString &lang : firstResults.keys())
+            {
+                for(const OcrEngine::Word &word : firstResults[lang].words)
+                {
+                    if(!langs.contains(lang) && isSureWord(word) && std::all_of(best.words.begin(), best.words.end(), [&](const OcrEngine::Word &bestWord)
+                          { return !word.box.contains(bestWord.box.center()) || bestWord.confidence < word.confidence; }))
+                    {
+                        otherBoxes.append(word.box);
+                    }
+                }
+            }
+
+            QStringList words;
+
+            for(const OcrEngine::Word &word : best.words)
+            {
+                if(word.confidence >= 50 && !isIn(word, otherBoxes))
+                {
+                    words.append(word.text);
+                }
+            }
+
+            QStringList textLangs = detectTextLangs(words.join(" "), langs);
 
             // Text that was read as the wrong language misleads the detection. In these scripts, the right
             // language is the one with the most confidence. In others, it is not: Arabic is too confident.
@@ -364,25 +518,25 @@ void LangDetector::detect(PIX *pixs, OcrEngine &ocrEngine)
                 // Text in the right language reaches this confidence if it is clear, so do not try more languages
                 const int enoughConfidence = 95;
                 const int maxLangs = 8;
+                const int langsAtOnce = 4;
+                int bestConfidence = getConfidence(best, otherBoxes);
 
-                for(const QString &lang : textLangs.mid(0, maxLangs))
+                for(int i = 0; i < qMin(maxLangs, textLangs.length()) && bestConfidence < enoughConfidence; i += langsAtOnce)
                 {
-                    if(lang != bestLang && ocrEngine.setLang(lang))
+                    QStringList nextLangs = textLangs.mid(i, langsAtOnce);
+                    results = ocrEngine.recognize(sample, nextLangs);
+
+                    for(const QString &lang : nextLangs)
                     {
-                        ocrEngine.performOcr(pixs, false);
+                        int confidence = getConfidence(results[lang], otherBoxes);
 
                         // The most likely language wins a tie
-                        if(ocrEngine.getConfidence() > bestConfidence
-                                || (lang == textLangs[0] && ocrEngine.getConfidence() == bestConfidence))
+                        if(confidence > bestConfidence || (confidence == bestConfidence && lang == textLangs[0]))
                         {
-                            bestConfidence = ocrEngine.getConfidence();
+                            bestConfidence = confidence;
+                            best = results[lang];
                             bestLang = lang;
                         }
-                    }
-
-                    if(bestConfidence >= enoughConfidence)
-                    {
-                        break;
                     }
                 }
             }
@@ -395,8 +549,26 @@ void LangDetector::detect(PIX *pixs, OcrEngine &ocrEngine)
         }
     }
 
+    // The capture will need both languages, so read it with both at the same time
+    if(sample->h != pixs->h && !isSure(best, 0.8) && !getInstalledLangsOfScript("Latin").contains(bestLang))
+    {
+        ocrEngine.recognize(pixs, QStringList() << bestLang << "English");
+    }
+
+    pixDestroy(&sample);
+
     if(ocrEngine.getLang() != bestLang)
     {
         ocrEngine.setLang(bestLang);
     }
+
+    // Only a language with Latin letters needs these
+    QStringList otherLangs = triedLangs;
+
+    for(const QString &lang : getInstalledLangsOfScript("Latin"))
+    {
+        otherLangs.removeAll(lang);
+    }
+
+    ocrEngine.setOtherLangs(otherLangs);
 }
