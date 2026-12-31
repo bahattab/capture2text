@@ -19,13 +19,12 @@ along with Capture2Text.  If not, see <http://www.gnu.org/licenses/>.
 
 #include "CommandLine.h"
 
-//#include <SingleApplication>
 #ifndef CLI_BUILD
     #include <QApplication>
-//    #include <RunGuard.h>
+    #include <RunGuard.h>
     #include "MainWindow.h"
 #else
-    #include <QCoreApplication>
+    #include <QGuiApplication>
 #endif
 
 int main(int argc, char *argv[])
@@ -38,12 +37,12 @@ int main(int argc, char *argv[])
     QApplication app(argc, argv);
     bool portable = false;
 #else
-    QCoreApplication  app(argc, argv);
+    QGuiApplication  app(argc, argv);
 #endif
     QCoreApplication::setOrganizationName("Capture2Text");
     QCoreApplication::setOrganizationDomain("Capture2Text.com");
     QCoreApplication::setApplicationName("Capture2Text");
-    QCoreApplication::setApplicationVersion("4.6.2");
+    QCoreApplication::setApplicationVersion("4.6.3");
 
 #ifndef CLI_BUILD
     if(argc > 1)
@@ -67,11 +66,12 @@ int main(int argc, char *argv[])
 
 #ifndef CLI_BUILD
     // Force single instance
-//    RunGuard guard("Capture2Text-42e81c93-4f7c-4d68-9688-0b7f75a427cc");
-//    if(!guard.tryToRun())
-//    {
-//        return 0;
-//    }
+    RunGuard guard("Capture2Text-42e81c93-4f7c-4d68-9688-0b7f75a427cc");
+
+    if(!guard.tryToRun())
+    {
+        return 0;
+    }
 
     // Ensure that closing a message box does not exit the program
     app.setQuitOnLastWindowClosed(false);

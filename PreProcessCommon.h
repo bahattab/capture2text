@@ -26,13 +26,13 @@ const int LEPT_FALSE  = 0;
 const int LEPT_OK     = 0;
 const int LEPT_ERROR  = 1;
 
-struct MyPoint
+struct Point
 {
   int x;
   int y;
 
-  MyPoint() { x = 0; y = 0;}
-  MyPoint(int _x, int _y) { x = _x; y = _y; }
+  Point() { x = 0; y = 0;}
+  Point(int _x, int _y) { x = _x; y = _y; }
 };
 
 

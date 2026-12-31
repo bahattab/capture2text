@@ -142,13 +142,7 @@ bool OcrEngine::setLang(QString lang)
 
     QByteArray langCodeByteArray = langCode.toLocal8Bit();
 
-//#ifdef Q_OS_WIN
-    QString exeDirpath = QCoreApplication::applicationDirPath() + QDir::separator() + "tessdata";
-//#endif
-
-//#ifdef Q_OS_MACOS
-//    QString exeDirpath = QDir("/usr/local/Cellar/tesseract/4.0.0/share/tessdata").dirName();
-//#endif
+    QString exeDirpath = QCoreApplication::applicationDirPath() + QDir::separator();
 
     if (tessApi->Init(exeDirpath.toLocal8Bit().constData(), langCodeByteArray.constData()))
     {

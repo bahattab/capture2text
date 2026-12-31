@@ -96,8 +96,7 @@ void SampleBox::paintEvent(QPaintEvent *)
     else
     {
         QFontMetrics metrics(textFont);
-        int textWidth = qMin(metrics.horizontalAdvance(previewText) + horizontalPadding, width());
-//        int textWidth = qMin(metrics.width(previewText) + horizontalPadding, width());
+        int textWidth = qMin(metrics.width(previewText) + horizontalPadding, width());
         int textHeight = metrics.height() + verticalPadding;
 
         // Background

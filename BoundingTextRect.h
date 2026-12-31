@@ -52,7 +52,7 @@ public:
     static BOX getBoundingRect(PIX *pixs, int startX, int startY, bool vertical,
                                int lookahead, int lookbehind, int maxSearchDist);
 
-    static MyPoint findNearestBlackPixel(PIX *pixs, int startX, int startY, int max_dist);
+    static Point findNearestBlackPixel(PIX *pixs, int startX, int startY, int max_dist);
     static bool isBlack(PIX *pixs, int x, int y);
     static bool inRangeX(PIX *pixs, int x);
     static bool inRangeY(PIX *pixs, int y);

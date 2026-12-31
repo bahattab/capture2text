@@ -21,7 +21,6 @@ along with Capture2Text.  If not, see <http://www.gnu.org/licenses/>.
 
 void MouseHook::run()
 {
-#ifdef Q_OS_WIN
     if(hHook == nullptr)
     {
         hHook = SetWindowsHookEx(WH_MOUSE_LL, hookProc, nullptr, 0);
@@ -34,7 +33,6 @@ void MouseHook::run()
 
         // qDebug() << "Mouse hooked";
     }
-#endif
 
     QEventLoop eventLoop;
     eventLoop.exec();
@@ -42,14 +40,12 @@ void MouseHook::run()
 
 void MouseHook::endThread()
 {
-#ifdef Q_OS_WIN
     if(hHook != nullptr)
     {
         UnhookWindowsHookEx(hHook);
         hHook = nullptr;
         // qDebug() << "Mouse Unhooked";
     }
-#endif
 
     exit(0);
 }
@@ -64,7 +60,6 @@ bool MouseHook::getRightMouseButtonHeld()
     return rightMouseButtonHeld;
 }
 
-#ifdef Q_OS_WIN
 LRESULT CALLBACK MouseHook::hookProc(int nCode, WPARAM wParam, LPARAM lParam)
 {
     if(nCode < 0)
@@ -94,4 +89,3 @@ LRESULT CALLBACK MouseHook::hookProc(int nCode, WPARAM wParam, LPARAM lParam)
 
     return CallNextHookEx(MouseHook::getInstance().getHHook(), nCode, wParam, lParam);
 }
-#endif

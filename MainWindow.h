@@ -20,9 +20,7 @@ along with Capture2Text.  If not, see <http://www.gnu.org/licenses/>.
 #ifndef MAINWINDOW_H
 #define MAINWINDOW_H
 
-//#include <QGuiApplication>
-#include <QApplication>
-#include <QtWidgets>
+#include <QtGui>
 #include <QMainWindow>
 #include <QSystemTrayIcon>
 #include <QActionGroup>
@@ -38,8 +36,7 @@ along with Capture2Text.  If not, see <http://www.gnu.org/licenses/>.
 #include "Translate.h"
 #include "WelcomeDialog.h"
 
-//class MainWindow : public QWidget
-class MainWindow : public QMainWindow
+class MainWindow : public QWidget
 {
     Q_OBJECT
 
@@ -54,9 +51,15 @@ private:
     const int minOcrWidth = 3;
     const int minOcrHeight = 3;
 
+    void createCaptureBox();
+    void createAutoCaptureBox();
+    void createPreviewBox();
+    void createInfoBoxAndShow(QString text);
     void captureBoxCaptured();
     void startCaptureBox();
     void endCaptureBox();
+    void setTextOrientation(QString orientation);
+    void updateTrayIconToolTip();
     void createTrayMenu();
     void populateOcrLangMap();
     void showDocumentation();
@@ -107,10 +110,10 @@ private:
         ENABLE_BLACKLIST,
     };
 
-    CaptureBox captureBox;
-    CaptureBox autoCaptureBox;
-    Preview previewBox;
-    Preview infoBox;
+    CaptureBox *captureBox;
+    CaptureBox *autoCaptureBox;
+    Preview *previewBox;
+    Preview *infoBox;
     OcrEngine *ocrEngine;
     PreProcess preProcess;
     QSystemTrayIcon *trayIcon;

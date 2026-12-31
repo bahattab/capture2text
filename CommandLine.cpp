@@ -32,12 +32,11 @@ along with Capture2Text.  If not, see <http://www.gnu.org/licenses/>.
 #include "PostProcess.h"
 
 CommandLine::CommandLine()
-    :
-      outputFilePath(""),
-      outputFormat("${capture}${linebreak}"),
-      debug(false),
+    : debug(false),
       debugAppendTimestamp(false),
-      keepLineBreaks(false)
+      keepLineBreaks(false),
+      outputFilePath(""),
+      outputFormat("${capture}${linebreak}")
 {
     ocrEngine = new OcrEngine();
 }
@@ -303,7 +302,7 @@ bool CommandLine::process(QCoreApplication &app)
     imagePreprocessor.setScaleFactor(scaleFactor);
 
     outputFilePath = parser.value(outputFileOption);
-        bool outputFileAppend = parser.isSet(fileAppendOption);
+    bool outputFileAppend = parser.isSet(fileAppendOption);
 
     // If output file specified, open/create it here
     if(outputFilePath.size() > 0)
@@ -574,7 +573,7 @@ void CommandLine::outputToFile(QString ocrText)
 {
     QTextStream stream(&outputFile);
     stream.setCodec("UTF-8");
-    stream.setGenerateByteOrderMark(true);
+    //stream.setGenerateByteOrderMark(true);
     stream << ocrText;
     stream.flush();
 }

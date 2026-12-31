@@ -24,9 +24,9 @@ BoundingTextRect::BoundingTextRect()
 
 }
 
-MyPoint BoundingTextRect::findNearestBlackPixel(PIX *pixs, int startX, int startY, int maxDist)
+Point BoundingTextRect::findNearestBlackPixel(PIX *pixs, int startX, int startY, int maxDist)
 {
-    MyPoint pt = { startX, startY };
+    Point pt = { startX, startY };
 
     for (int dist = 1; dist < maxDist; dist++)
     {
@@ -260,8 +260,8 @@ void BoundingTextRect::expandRect(PIX *pixs, QList<DirDist> &dirDistList, BOX *r
 BOX BoundingTextRect::getBoundingRect(PIX *pixs, int startX, int startY, bool vertical,
                                       int lookahead, int lookbehind, int maxSearchDist)
 {
-    MyPoint nearestPt = findNearestBlackPixel(pixs, startX, startY, maxSearchDist);
-    BOX rect = { nearestPt.x, nearestPt.y, 0, 0, 1};
+    Point nearestPt = findNearestBlackPixel(pixs, startX, startY, maxSearchDist);
+    BOX rect = { nearestPt.x, nearestPt.y, 0, 0 };
     BOX rectLast = rect;
 
     QList<DirDist> listD4;
