@@ -356,6 +356,34 @@ static bool isSure(const OcrEngine::Result &result, double share)
     return width > 0 && sureWidth >= width * share;
 }
 
+static bool isIn(const OcrEngine::Word &word, const QVector<QRect> &boxes)
+{
+    return std::any_of(boxes.begin(), boxes.end(), [&](const QRect &box) { return box.contains(word.box.center()); });
+}
+
+// Returns the confidence without the words in the boxes
+static int getConfidence(const OcrEngine::Result &result, const QVector<QRect> &ignoredBoxes)
+{
+    if(ignoredBoxes.isEmpty())
+    {
+        return result.confidence;
+    }
+
+    double sum = 0;
+    int width = 0;
+
+    for(const OcrEngine::Word &word : result.words)
+    {
+        if(!isIn(word, ignoredBoxes))
+        {
+            sum += word.confidence * word.box.width();
+            width += word.box.width();
+        }
+    }
+
+    return width > 0 ? qRound(sum / width) : 0;
+}
+
 void LangDetector::detect(PIX *pixs, OcrEngine &ocrEngine)
 {
     QMutexLocker locker(&mutex);
@@ -405,6 +433,7 @@ void LangDetector::detect(PIX *pixs, OcrEngine &ocrEngine)
     triedLangs = similarLangs + rightToLeftLangs;
 
     QMap<QString, OcrEngine::Result> results = ocrEngine.recognize(sample, triedLangs);
+    const QMap<QString, OcrEngine::Result> firstResults = results;
     useBest(similarLangs, results);
 
     // Text in the wrong script has a lower confidence than this
@@ -455,12 +484,26 @@ void LangDetector::detect(PIX *pixs, OcrEngine &ocrEngine)
 
         if(script != "Han" && langs.contains(bestLang) && langs.length() > 1)
         {
-            // Without the words that are not in this script
+            // Words in another script say nothing about the language, but any language may misread them with confidence
+            QVector<QRect> otherBoxes;
+
+            for(const QString &lang : firstResults.keys())
+            {
+                for(const OcrEngine::Word &word : firstResults[lang].words)
+                {
+                    if(!langs.contains(lang) && isSureWord(word) && std::all_of(best.words.begin(), best.words.end(), [&](const OcrEngine::Word &bestWord)
+                          { return !word.box.contains(bestWord.box.center()) || bestWord.confidence < word.confidence; }))
+                    {
+                        otherBoxes.append(word.box);
+                    }
+                }
+            }
+
             QStringList words;
 
             for(const OcrEngine::Word &word : best.words)
             {
-                if(word.confidence >= 50)
+                if(word.confidence >= 50 && !isIn(word, otherBoxes))
                 {
                     words.append(word.text);
                 }
@@ -476,19 +519,25 @@ void LangDetector::detect(PIX *pixs, OcrEngine &ocrEngine)
                 const int enoughConfidence = 95;
                 const int maxLangs = 8;
                 const int langsAtOnce = 4;
+                int bestConfidence = getConfidence(best, otherBoxes);
 
-                for(int i = 0; i < qMin(maxLangs, textLangs.length()) && best.confidence < enoughConfidence; i += langsAtOnce)
+                for(int i = 0; i < qMin(maxLangs, textLangs.length()) && bestConfidence < enoughConfidence; i += langsAtOnce)
                 {
                     QStringList nextLangs = textLangs.mid(i, langsAtOnce);
                     results = ocrEngine.recognize(sample, nextLangs);
 
-                    // The most likely language wins a tie
-                    if(i == 0 && results[nextLangs[0]].confidence == best.confidence)
+                    for(const QString &lang : nextLangs)
                     {
-                        bestLang = nextLangs[0];
-                    }
+                        int confidence = getConfidence(results[lang], otherBoxes);
 
-                    useBest(nextLangs, results);
+                        // The most likely language wins a tie
+                        if(confidence > bestConfidence || (confidence == bestConfidence && lang == textLangs[0]))
+                        {
+                            bestConfidence = confidence;
+                            best = results[lang];
+                            bestLang = lang;
+                        }
+                    }
                 }
             }
             else if(!textLangs.isEmpty())
