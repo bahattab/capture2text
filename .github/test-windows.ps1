@@ -11,6 +11,8 @@ Add-Type -Namespace Win -Name Input -MemberDefinition @'
 [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int x, int y, uint data, UIntPtr extra);
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+[DllImport("winmm.dll")] public static extern int waveOutGetNumDevs();
+[DllImport("winmm.dll", CharSet = CharSet.Unicode)] public static extern int mciSendString(string command, System.Text.StringBuilder result, int length, IntPtr window);
 '@
 [void][Win.Input]::SetProcessDPIAware()
 
@@ -53,6 +55,20 @@ function Start-App($ini) {
     [void](Wait-For 'the app to start' { Select-String -Quiet 'Version=' "$env:APPDATA\Capture2Text\Capture2Text.ini" } 60)
     Start-Sleep 1
     Assert 'the app is running' (-not $script:app.HasExited) "Start took $([int]((Get-Date) - $started).TotalSeconds) s"
+}
+
+# Length in seconds and loudest sample of a WAV file with one 16 bit channel
+function Get-Wave($file, $samplesPerSecond) {
+    # The type matters: PowerShell converts an untyped array again in each call of ToInt16
+    [byte[]]$bytes = [IO.File]::ReadAllBytes($file)
+    $peak = 0
+    for ($i = 44; $i + 1 -lt $bytes.Length; $i += 50) { $peak = [Math]::Max($peak, [Math]::Abs([int][BitConverter]::ToInt16($bytes, $i))) }
+    @{ Seconds = ($bytes.Length - 44) / 2 / $samplesPerSecond; Peak = $peak }
+}
+
+function Invoke-Mci($command) {
+    $result = [Win.Input]::mciSendString($command, $null, 0, [IntPtr]::Zero)
+    if ($result -ne 0) { throw "FAILED: MCI error $result in '$command'" }
 }
 
 function Get-Popup {
@@ -162,11 +178,9 @@ foreach ($language in 'Arabic', 'English', 'Russian', 'Japanese') {
     [IO.File]::WriteAllText("$Output\speech.txt", $samples.$language)
     $wav = "$Output\speech-$language.wav"
     $result = & "$Dist\speech-test.exe" $language F1 0 "$Output\speech.txt" $wav
-    $bytes = if (Test-Path $wav) { [IO.File]::ReadAllBytes($wav) } else { @() }
-    $peak = 0
-    for ($i = 44; $i + 1 -lt $bytes.Length; $i += 50) { $peak = [Math]::Max($peak, [Math]::Abs([int][BitConverter]::ToInt16($bytes, $i))) }
-    $seconds = ($bytes.Length - 44) / 88200
-    Assert "AI voice in $language" ($LASTEXITCODE -eq 0 -and $seconds -gt 3 -and $seconds -lt 20 -and $peak -gt 3000) "$result, peak $peak"
+    Assert "speech-test in $language" ($LASTEXITCODE -eq 0) $result
+    $wave = Get-Wave $wav 44100
+    Assert "AI voice in $language" ($wave.Seconds -gt 3 -and $wave.Seconds -lt 20 -and $wave.Peak -gt 3000) "Peak $($wave.Peak)"
 }
 Remove-Item "$Dist\speech-test.exe"
 
@@ -202,8 +216,15 @@ try {
     Save-Screen 'https'
     Assert 'HTTPS request' ($status -match '401') "'$status'"
 
-    # The app chooses an AI voice by itself. Without a sound device, it must say so and keep running.
+    # The app chooses an AI voice by itself. With a virtual sound cable, record what it plays.
+    # Without a sound device, it must say so and keep running.
+    $hasSound = [Win.Input]::waveOutGetNumDevs() -gt 0
     Start-App "[Speech]`r`nEnable=true`r`n"
+    if ($hasSound) {
+        Invoke-Mci 'open new type waveaudio alias recorder'
+        Invoke-Mci 'set recorder bitspersample 16 channels 1 samplespersec 44100 bytespersec 88200 alignment 2'
+        Invoke-Mci 'record recorder'
+    }
     [void](Invoke-Capture)
     $byName = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty), 'Capture2Text - AI voice'
     $speech = Wait-For 'the AI voice' {
@@ -212,7 +233,14 @@ try {
         elseif ([Windows.Automation.AutomationElement]::RootElement.FindFirst('Descendants', $byName)) { 'no sound device' }
     } 30
     Save-Screen 'ai-voice'
-    Start-Sleep 5
+    Start-Sleep 8
+    if ($hasSound) {
+        Invoke-Mci 'stop recorder'
+        Invoke-Mci "save recorder `"$Output\speech-app.wav`""
+        Invoke-Mci 'close recorder'
+        $wave = Get-Wave "$Output\speech-app.wav" 44100
+        Assert 'the app speaks' ($speech -eq 'speaking' -and $wave.Peak -gt 1000) "Peak $($wave.Peak)"
+    }
     $ini = Get-Content -Raw "$env:APPDATA\Capture2Text\Capture2Text.ini"
     Assert 'AI voice in the app' (-not $script:app.HasExited -and $ini -match 'English\\Voice=F1') $speech
 
