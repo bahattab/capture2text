@@ -347,7 +347,8 @@ computer-made images per language: 8.4% with the SourceForge files, 1.3% with th
 errors in small, blurred or decorative text. No OCR program reads every text without errors.
 
 To publish a release, set the version in `main.cpp` and push a tag with the same number, for example
-`v4.7.0`. The workflow then builds, tests and publishes the package.
+`v4.7.0`, or create a release with that tag on the [releases page](../../releases/new). The workflow then
+builds and tests the package and adds it to the release.
 
 Adding `CONFIG+=console` builds the command line version, `Capture2Text_CLI`. It does not include the
 AI feature.
