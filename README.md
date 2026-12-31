@@ -3,6 +3,8 @@
 Capture2Text lets you OCR a part of the screen with a keyboard shortcut. The text is saved to the
 clipboard, shown in a popup window, or both. It can also be translated, read aloud, and processed with AI.
 
+Forked from cb4960 "[Capture2Text](https://sourceforge.net/projects/capture2text/)".
+
 This repository contains the Windows source code of Capture2Text **v4.7.0**: the original v4.6.3 plus the
 AI feature described below. See [Credits](#credits) for the origin of the code. Ready-to-run packages are on
 the [releases page](../../releases). The earlier macOS port, based on v4.6.2, is still available in the git
@@ -354,7 +356,7 @@ The Tesseract language files (`*.traineddata`) belong in a `tessdata` folder nex
 
 ## Credits
 
-- **Original program:** Capture2Text was created by Christopher Brochtrup, who holds the copyright to the
+- **Original program:** Capture2Text was created by Christopher Brochtrup (cb4960 on SourceForge), who holds the copyright to the
   original code. This repository uses the source code of v4.6.3 published at
   <https://sourceforge.net/projects/capture2text/>.
 - **Documentation:** the screenshots in `docs/images`, and the information about the original features, come from

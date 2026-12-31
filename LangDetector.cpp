@@ -182,11 +182,12 @@ QStringList LangDetector::detectScripts(PIX *pixs)
     if(success)
     {
         // Only upright text can be captured, so use the scores of orientation 0
-        for(int id = 0; id < results.unicharset->get_script_table_size(); id++)
+        for(const QString &script : scriptLangs.keys() + QStringList("Latin"))
         {
-            QString script = results.unicharset->get_script_from_script_id(id);
+            int id = results.unicharset->get_script_id_from_name(script.toLatin1().constData());
 
-            if(results.scripts_na[0][id] > 0 && !getInstalledLangsOfScript(script).isEmpty())
+            // 0 is an unknown script
+            if(id > 0 && results.scripts_na[0][id] > 0 && !getInstalledLangsOfScript(script).isEmpty())
             {
                 scores.append(qMakePair(results.scripts_na[0][id], script));
             }
