@@ -115,34 +115,44 @@ HEADERS  += \
         WelcomeDialog.ui
 }
 
-INCLUDEPATH += E:\Dev\cpp\Tess4\tesseract\api
-INCLUDEPATH += E:\Dev\cpp\Tess4\tesseract\ccmain
-INCLUDEPATH += E:\Dev\cpp\Tess4\tesseract\ccstruct
-INCLUDEPATH += E:\Dev\cpp\Tess4\tesseract\ccutil
-INCLUDEPATH += E:\Dev\cpp\Leptonica_1.74.4\src
-
-# Tesseract and Leptonica
-bits32 {
-    # 32-bit
-    win32:CONFIG(release, debug|release): LIBS += -LE:\Dev\cpp\Leptonica_1.74.4\bin\32\Release \
-        -LE:\Dev\cpp\Tess4\tesseract\build\Release \
-        -ltesseract400
-    else:win32:CONFIG(debug, debug|release): LIBS += -LE:\Dev\cpp\Leptonica_1.74.4\bin\32\Debug \
-        -LE:\Dev\cpp\Tess4\tesseract\build\Debug \
-        -ltesseract400d
-
+# To use your own Tesseract and Leptonica, pass both variables to qmake, for example:
+#   qmake "DEPS_INCLUDEPATH=C:/deps/include/tesseract C:/deps/include/leptonica"
+#         "DEPS_LIBS=C:/deps/lib/tesseract40.lib C:/deps/lib/leptonica-1.74.4.lib"
+# Otherwise the original paths below are used.
+!isEmpty(DEPS_LIBS) {
+    INCLUDEPATH += $$DEPS_INCLUDEPATH
+    LIBS += $$DEPS_LIBS
 } else {
-    # 64-bit
-    win32:CONFIG(release, debug|release): LIBS += -LE:\Dev\cpp\Leptonica_1.74.4\bin\64\Release \
-        -LE:\Dev\cpp\Tess4\tesseract\win64\Release \
-        -ltesseract400
-    else:win32:CONFIG(debug, debug|release): LIBS += -LE:\Dev\cpp\Leptonica_1.74.4\bin\64\Debug \
-        -LE:\Dev\cpp\Tess4\tesseract\win64\Debug \
-        -ltesseract400d
+    INCLUDEPATH += E:\Dev\cpp\Tess4\tesseract\api
+    INCLUDEPATH += E:\Dev\cpp\Tess4\tesseract\ccmain
+    INCLUDEPATH += E:\Dev\cpp\Tess4\tesseract\ccstruct
+    INCLUDEPATH += E:\Dev\cpp\Tess4\tesseract\ccutil
+    INCLUDEPATH += E:\Dev\cpp\Leptonica_1.74.4\src
+
+    # Tesseract and Leptonica
+    bits32 {
+        # 32-bit
+        win32:CONFIG(release, debug|release): LIBS += -LE:\Dev\cpp\Leptonica_1.74.4\bin\32\Release \
+            -LE:\Dev\cpp\Tess4\tesseract\build\Release \
+            -ltesseract400
+        else:win32:CONFIG(debug, debug|release): LIBS += -LE:\Dev\cpp\Leptonica_1.74.4\bin\32\Debug \
+            -LE:\Dev\cpp\Tess4\tesseract\build\Debug \
+            -ltesseract400d
+
+    } else {
+        # 64-bit
+        win32:CONFIG(release, debug|release): LIBS += -LE:\Dev\cpp\Leptonica_1.74.4\bin\64\Release \
+            -LE:\Dev\cpp\Tess4\tesseract\win64\Release \
+            -ltesseract400
+        else:win32:CONFIG(debug, debug|release): LIBS += -LE:\Dev\cpp\Leptonica_1.74.4\bin\64\Debug \
+            -LE:\Dev\cpp\Tess4\tesseract\win64\Debug \
+            -ltesseract400d
+    }
+
+
+    LIBS += -lpvt.cppan.demo.danbloomberg.leptonica-1.74.4
 }
 
-
-LIBS += -lpvt.cppan.demo.danbloomberg.leptonica-1.74.4
 LIBS += -luser32
 
 # Used to encrypt the AI API keys

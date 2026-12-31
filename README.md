@@ -86,11 +86,21 @@ Requirements:
 
 - Windows and Visual C++
 - Qt 5 with the Network, Widgets and TextToSpeech modules
-- Tesseract 4.0 and Leptonica 1.74.4
+- Tesseract 4.0 and Leptonica 1.74.4 (with TIFF support)
 - OpenSSL DLLs at run time, for the AI engines that use HTTPS
 
-`Capture2Text.pro` contains the include and library paths of the original author (`E:\Dev\cpp\...`).
-Change them to match your computer, then build the project with Qt Creator or qmake.
+Pass the paths of your Tesseract and Leptonica to qmake. Without them, `Capture2Text.pro` uses the paths
+of the original author (`E:\Dev\cpp\...`).
+
+```bat
+qmake Capture2Text.pro "DEPS_INCLUDEPATH=C:/deps/include/tesseract C:/deps/include/leptonica" "DEPS_LIBS=C:/deps/lib/tesseract40.lib C:/deps/lib/leptonica-1.74.4.lib"
+nmake release
+```
+
+The [*Windows build*](../../actions/workflows/windows.yml) workflow does all of this on GitHub: it compiles
+the libraries (`.github/build-deps.ps1`), builds and tests the program, and offers a ready-to-run 64-bit
+package, `Capture2Text-win64`, for download on the page of each run. The package contains the English and
+Arabic language files.
 
 Adding `CONFIG+=console` builds the command line version, `Capture2Text_CLI`. It does not include the
 AI feature.
