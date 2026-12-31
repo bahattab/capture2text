@@ -5,7 +5,7 @@ clipboard, shown in a popup window, or both. It can also be translated, read alo
 
 Forked from cb4960 "[Capture2Text](https://sourceforge.net/projects/capture2text/)".
 
-This repository contains the Windows source code of Capture2Text **v4.7.0**: the original v4.6.3 plus the
+This repository contains the Windows source code of Capture2Text **v4.7.1**: the original v4.6.3 plus the
 AI feature described below. See [Credits](#credits) for the origin of the code. Ready-to-run packages are on
 the [releases page](../../releases). The earlier macOS port, based on v4.6.2, is still available in the git
 history.
@@ -346,9 +346,11 @@ Average share of wrong characters in 90 languages, measured with Tesseract 4.0.0
 computer-made images per language: 8.4% with the SourceForge files, 1.3% with the newer files. Expect more
 errors in small, blurred or decorative text. No OCR program reads every text without errors.
 
-To publish a release, set the version in `main.cpp` and push a tag with the same number, for example
-`v4.7.0`, or create a release with that tag on the [releases page](../../releases/new). The workflow then
-builds and tests the package and adds it to the release.
+To publish a release, set a new version in `main.cpp` on `master`. Then open
+[*Windows build*](../../actions/workflows/windows.yml), click *Run workflow*, check *Publish a release* and
+click *Run workflow*. The workflow builds and tests the package, and publishes it with the tag. Do not create
+the release on the releases page: releases of this repository cannot be changed, so the package could not be
+added.
 
 Adding `CONFIG+=console` builds the command line version, `Capture2Text_CLI`. It does not include the
 AI feature.
