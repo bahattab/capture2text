@@ -1,8 +1,9 @@
 # End-to-end test of a packaged build: command line OCR, then a real screen capture
 # with the hotkey and the mouse, then the AI panel of the popup.
-param([string]$Dist, [string]$Output)
+param([string]$Dist, [string]$Output, [string]$SpeechTest)
 $ErrorActionPreference = 'Stop'
 $Dist = (Resolve-Path $Dist).Path
+$SpeechTest = (Resolve-Path $SpeechTest).Path
 $Output = (New-Item -ItemType Directory -Force $Output).FullName
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms, System.Security, UIAutomationClient, UIAutomationTypes
 Add-Type -Namespace Win -Name Input -MemberDefinition @'
@@ -10,6 +11,29 @@ Add-Type -Namespace Win -Name Input -MemberDefinition @'
 [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int x, int y, uint data, UIntPtr extra);
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+[DllImport("winmm.dll")] public static extern int waveOutGetNumDevs();
+'@
+# The level that Windows plays now, from 0 to 1. The unused methods keep the order of the COM interfaces.
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+[ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IMMDeviceEnumerator { void EnumAudioEndpoints(); void GetDefaultAudioEndpoint(int flow, int role, out IMMDevice device); }
+[ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IMMDevice { void Activate(ref Guid id, int context, IntPtr parameters, [MarshalAs(UnmanagedType.IUnknown)] out object result); }
+[ComImport, Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IAudioMeterInformation { void GetPeakValue(out float peak); }
+[ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class MMDeviceEnumerator { }
+public static class SoundMeter {
+    public static float GetPeak() {
+        IMMDevice device; object meter; float peak;
+        ((IMMDeviceEnumerator)new MMDeviceEnumerator()).GetDefaultAudioEndpoint(0, 0, out device);
+        Guid id = typeof(IAudioMeterInformation).GUID;
+        device.Activate(ref id, 23, IntPtr.Zero, out meter);
+        ((IAudioMeterInformation)meter).GetPeakValue(out peak);
+        return peak;
+    }
+}
 '@
 [void][Win.Input]::SetProcessDPIAware()
 
@@ -52,6 +76,15 @@ function Start-App($ini) {
     [void](Wait-For 'the app to start' { Select-String -Quiet 'Version=' "$env:APPDATA\Capture2Text\Capture2Text.ini" } 60)
     Start-Sleep 1
     Assert 'the app is running' (-not $script:app.HasExited) "Start took $([int]((Get-Date) - $started).TotalSeconds) s"
+}
+
+# Length in seconds and loudest sample of a WAV file with one 16 bit channel
+function Get-Wave($file, $samplesPerSecond) {
+    # The type matters: PowerShell converts an untyped array again in each call of ToInt16
+    [byte[]]$bytes = [IO.File]::ReadAllBytes($file)
+    $peak = 0
+    for ($i = 44; $i + 1 -lt $bytes.Length; $i += 50) { $peak = [Math]::Max($peak, [Math]::Abs([int][BitConverter]::ToInt16($bytes, $i))) }
+    @{ Seconds = ($bytes.Length - 44) / 2 / $samplesPerSecond; Peak = $peak }
 }
 
 function Get-Popup {
@@ -155,6 +188,18 @@ foreach ($sample in (Get-Content -Raw -Encoding UTF8 "$PSScriptRoot\short-sample
 }
 Assert 'automatic language detection of a few words' ($wrong.Count -eq 0) "Wrong: $($wrong -join ', ')"
 
+# AI voices, with the same code, DLL and model as the app. The WAV files are in the test output.
+Copy-Item $SpeechTest "$Dist\speech-test.exe"
+foreach ($language in 'Arabic', 'English', 'Russian', 'Japanese') {
+    [IO.File]::WriteAllText("$Output\speech.txt", $samples.$language)
+    $wav = "$Output\speech-$language.wav"
+    $result = & "$Dist\speech-test.exe" $language F1 0 "$Output\speech.txt" $wav
+    Assert "speech-test in $language" ($LASTEXITCODE -eq 0) $result
+    $wave = Get-Wave $wav 44100
+    Assert "AI voice in $language" ($wave.Seconds -gt 3 -and $wave.Seconds -lt 20 -and $wave.Peak -gt 3000) "Peak $($wave.Peak)"
+}
+Remove-Item "$Dist\speech-test.exe"
+
 # 2. Screen capture: hotkey, mouse, OCR, popup, clipboard
 $script:window = $null
 try {
@@ -186,6 +231,27 @@ try {
     $status = Wait-For 'the HTTPS answer' { $l = Get-Control 'labelAiStatus'; if ($l -and $l.Current.Name -match 'error|OpenSSL') { $l.Current.Name } } 70
     Save-Screen 'https'
     Assert 'HTTPS request' ($status -match '401') "'$status'"
+
+    # The app chooses an AI voice by itself. With a virtual sound cable, measure what it plays.
+    # Without a sound device, it must say so and keep running.
+    $hasSound = [Win.Input]::waveOutGetNumDevs() -gt 0
+    Start-App "[Speech]`r`nEnable=true`r`n"
+    if ($hasSound) { Assert 'silence before the AI voice' ([SoundMeter]::GetPeak() -eq 0) '' }
+    [void](Invoke-Capture)
+    $byName = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty), 'Capture2Text - AI voice'
+    $speech = Wait-For 'the AI voice' {
+        $script:app.Refresh()
+        if ($script:app.Modules.ModuleName -contains 'onnxruntime.dll') { 'speaking' }
+        elseif ([Windows.Automation.AutomationElement]::RootElement.FindFirst('Descendants', $byName)) { 'no sound device' }
+    } 30
+    Save-Screen 'ai-voice'
+    if ($hasSound) {
+        $peak = Wait-For 'the sound of the AI voice' { $level = [SoundMeter]::GetPeak(); if ($level -gt 0.01) { $level } } 30
+        Assert 'the app speaks' ($speech -eq 'speaking') "Level $peak"
+    }
+    Start-Sleep 5
+    $ini = Get-Content -Raw "$env:APPDATA\Capture2Text\Capture2Text.ini"
+    Assert 'AI voice in the app' (-not $script:app.HasExited -and $ini -match 'English\\Voice=F1') $speech
 
     # 3. AI panel with a real local server, only if Ollama is running
     $models = try { (Invoke-RestMethod http://127.0.0.1:11434/api/tags).models.name } catch { $null }

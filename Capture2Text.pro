@@ -1,6 +1,9 @@
 
 QT += core
 
+# Needed by ONNX Runtime
+CONFIG += c++17
+
 !console {
     QT += gui network texttospeech
     greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
@@ -66,6 +69,7 @@ HEADERS  += \
     SOURCES += \
         AiClient.cpp \
         AiPreset.cpp \
+        AiVoice.cpp \
         AiPresetDialog.cpp \
         AiSettingsWidget.cpp \
         MainWindow.cpp \
@@ -87,6 +91,7 @@ HEADERS  += \
     HEADERS  += \
         AiClient.h \
         AiPreset.h \
+        AiVoice.h \
         AiPresetDialog.h \
         AiSettingsWidget.h \
         MainWindow.h \
@@ -160,8 +165,11 @@ LIBS += -luser32
 # Language detection of Windows
 LIBS += -lelscore
 
-# Used to encrypt the AI API keys
-!console: LIBS += -lcrypt32
+# Used to encrypt the AI API keys, and to play the AI voices
+!console: LIBS += -lcrypt32 -lwinmm
+
+# Headers of ONNX Runtime, for the AI voices. Pass the path to qmake, for example "ONNX_INCLUDEPATH=C:/deps/include/onnxruntime"
+!console: INCLUDEPATH += $$ONNX_INCLUDEPATH
 
 !console {
     RESOURCES += \

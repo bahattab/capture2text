@@ -19,6 +19,9 @@ along with Capture2Text.  If not, see <http://www.gnu.org/licenses/>.
 
 #include <QTextToSpeech>
 
+#include "AiVoice.h"
+#include "Speech.h"
+
 #include <windows.h>
 #include <wincrypt.h>
 
@@ -159,6 +162,14 @@ void Settings::getSpeechInfo(QString ocrLang, QString &locale, QString &voice, i
                     break;
                 }
             }
+        }
+
+        // An AI voice, unless the computer is slow and Windows has a voice for this language
+        if(AiVoice::supportsLang(ocrLang) && !AiVoice::getVoices().isEmpty()
+                && (voice == "<Disabled>" || AiVoice::isRecommended()))
+        {
+            locale = Speech::aiLocale;
+            voice = AiVoice::getVoices().first();
         }
 
         setSpeechInfo(ocrLang, locale, voice, rate, pitch);

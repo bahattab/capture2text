@@ -5,8 +5,8 @@ clipboard, shown in a popup window, or both. It can also be translated, read alo
 
 Forked from cb4960 "[Capture2Text](https://sourceforge.net/projects/capture2text/)".
 
-This repository contains the Windows source code of Capture2Text **v4.8.1**: the original v4.6.3 plus
-automatic language detection and the AI feature described below. See [Credits](#credits) for the origin of the code. Ready-to-run packages are on
+This repository contains the Windows source code of Capture2Text **v4.9.0**: the original v4.6.3 plus
+automatic language detection, AI voices and the AI feature described below. See [Credits](#credits) for the origin of the code. Ready-to-run packages are on
 the [releases page](../../releases). The earlier macOS port, based on v4.6.2, is still available in the git
 history.
 
@@ -18,7 +18,8 @@ history.
 - 106 OCR language files, including Arabic, Chinese, English, French, German, Japanese, Korean, Russian and Spanish
 - Automatic capture of a line of text or a comic book speech bubble
 - Translation with Google Translate
-- Text-to-speech
+- Text-to-speech, with [AI voices](#speech) for 31 languages that work without a connection (new, not part of the
+  original program)
 - [Automatic detection of the OCR language](#ocr-language) (new, not part of the original program)
 - [AI text processing](#ai-text-processing) (new, not part of the original program)
 - Many options: shortcuts, colors, output, text replacements and more
@@ -200,11 +201,30 @@ language has its own replacements.
 - **Enable Text-to-speech**: adds a *Say* button to the popup window, if a voice is selected.
 - **Volume**: the volume for all languages.
 - **OCR Language**: the language that the options below apply to.
-- **Rate**, **Pitch** and **Voice**: the voice options. Select *\<Disabled\>* as the voice to turn off speech for
+- **Rate**, **Pitch** and **Voice**: the voice options. Voices that start with *AI* are described below. Select *\<Disabled\>* as the voice to turn off speech for
   this language only.
 - **Preview**: plays the sample text.
 
+#### AI voices
+
+The ten AI voices, *AI - Female 1* to *AI - Male 5*, sound natural and run on your computer. They need no
+connection, key or account, and your text is not sent anywhere.
+
+- They speak Arabic, Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German,
+  Greek, Hindi, Hungarian, Indonesian, Italian, Japanese, Korean, Latvian, Lithuanian, Polish, Portuguese,
+  Romanian, Russian, Slovak, Slovenian, Spanish, Swedish, Turkish, Ukrainian and Vietnamese. For other
+  languages, use a Windows voice.
+- Arabic does not need diacritics, and can contain English words.
+- A language without a saved voice gets an AI voice. On a computer with fewer than 4 processor threads or 4 GB
+  of memory, it gets a Windows voice if there is one. If you used an earlier version, select the AI voice yourself.
+- The first sentence takes a few seconds, because the model is loaded. It uses several hundred megabytes of
+  memory, and is freed after 5 minutes without speech.
+- *Pitch* does not apply to these voices.
+- You can delete the `speech` folder next to the program (400 MB) if you do not need them.
+
 ![Speech settings](docs/images/Settings_Speech.png)
+
+(The screenshot shows the original program, without the AI voices.)
 
 ![Say button in the popup window](docs/images/Popup_Speech.png)
 
@@ -338,12 +358,14 @@ Requirements:
 - Qt 5 with the Network, Widgets and TextToSpeech modules
 - Tesseract 4.0.0 (final release, not a development version) and Leptonica 1.74.4 (with TIFF support)
 - OpenSSL DLLs at run time, for the AI engines that use HTTPS
+- The headers of ONNX Runtime 1.32 for the AI voices, and at run time `onnxruntime.dll` and the `speech` folder
+  next to the program. `.github/download-speech.ps1` downloads them.
 
 Pass the paths of your Tesseract and Leptonica to qmake. Without them, `Capture2Text.pro` uses the paths
 of the original author (`E:\Dev\cpp\...`).
 
 ```bat
-qmake Capture2Text.pro "DEPS_INCLUDEPATH=C:/deps/include/tesseract C:/deps/include/leptonica" "DEPS_LIBS=C:/deps/lib/tesseract40.lib C:/deps/lib/leptonica-1.74.4.lib"
+qmake Capture2Text.pro "DEPS_INCLUDEPATH=C:/deps/include/tesseract C:/deps/include/leptonica" "DEPS_LIBS=C:/deps/lib/tesseract40.lib C:/deps/lib/leptonica-1.74.4.lib" "ONNX_INCLUDEPATH=C:/deps/include/onnxruntime"
 nmake release
 ```
 
@@ -377,8 +399,11 @@ Automatic language detection also needs `osd.traineddata` there.
   <https://sourceforge.net/projects/capture2text/>.
 - **Documentation:** the screenshots in `docs/images`, and the information about the original features, come from
   that page and from the [original website](https://capture2text.sourceforge.net/).
-- **New additions:** the features added after v4.6.3, such as the AI text processing and the automatic language
-  detection, were added by
+- **AI voices:** the speech model is [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) by Supertone Inc.,
+  under the OpenRAIL-M license, which restricts harmful uses. It runs with
+  [ONNX Runtime](https://github.com/microsoft/onnxruntime) by Microsoft (MIT license).
+- **New additions:** the features added after v4.6.3, such as the AI text processing, the automatic language
+  detection and the AI voices, were added by
   [@bahattab](https://github.com/bahattab). They are not part of the original project, and its author is
   not responsible for them.
 

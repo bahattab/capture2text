@@ -63,6 +63,16 @@ jobs:
         if: steps.languages.outputs.cache-hit != 'true'
         run: .github/download-languages.ps1 C:\tessdata
 
+      - id: speech
+        uses: actions/cache@v4
+        with:
+          path: C:\speech
+          key: speech-${{ hashFiles('.github/speech.sha256', '.github/speech-notice.txt', '.github/download-speech.ps1') }}
+
+      - name: Download the AI voices
+        if: steps.speech.outputs.cache-hit != 'true'
+        run: .github/download-speech.ps1 C:\speech
+
       - name: Build Capture2Text
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
@@ -71,9 +81,13 @@ jobs:
             New-Item -ItemType Directory "$env:RUNNER_TEMP\$config" | Set-Location
             & "$env:QT\bin\qmake.exe" "$src\Capture2Text.pro" CONFIG+=release CONFIG+=$config `
               "DEPS_INCLUDEPATH=C:/deps/include/tesseract C:/deps/include/leptonica" `
-              "DEPS_LIBS=C:/deps/lib/tesseract40.lib C:/deps/lib/leptonica-1.74.4.lib"
+              "DEPS_LIBS=C:/deps/lib/tesseract40.lib C:/deps/lib/leptonica-1.74.4.lib" `
+              "ONNX_INCLUDEPATH=C:/speech/include"
             nmake /nologo
           }
+          New-Item -ItemType Directory "$env:RUNNER_TEMP\speech-test" | Set-Location
+          & "$env:QT\bin\qmake.exe" "$src\.github\speech-test\speech-test.pro" CONFIG+=release "ONNX_INCLUDEPATH=C:/speech/include"
+          nmake /nologo
 
       - name: Package
         run: |
@@ -85,6 +99,27 @@ jobs:
           Copy-Item "$env:DEPS\bin\*.dll" $dist
           Copy-Item "$env:VCToolsRedistDir\x64\Microsoft.VC*.CRT\*.dll", "$env:VCToolsRedistDir\x64\Microsoft.VC*.OpenMP\*.dll" $dist
           Copy-Item -Recurse C:\tessdata $dist
+          Copy-Item -Recurse C:\speech\speech $dist
+          Copy-Item C:\speech\onnxruntime.dll $dist
+
+      # The runner has no sound device. Only for pull requests, so that the driver is never near a release.
+      - name: Install a virtual sound cable
+        if: github.event_name == 'pull_request'
+        run: |
+          $zip = "$env:RUNNER_TEMP\vbcable.zip"
+          curl.exe -fsSL --retry 3 -o $zip https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack43.zip
+          if ((Get-FileHash $zip).Hash -ne '66fd0a4d9f4896ff41632b7e3d53892c085c4561f53e8ae8d0f0bc10eedd1cdd') { throw 'Unexpected SHA-256: VB-CABLE' }
+          Expand-Archive $zip "$env:RUNNER_TEMP\vbcable"
+          # Trust the publisher of the driver, so that Windows does not ask
+          $certificate = (Get-AuthenticodeSignature "$env:RUNNER_TEMP\vbcable\vbaudio_cable64_win7.cat").SignerCertificate
+          $store = New-Object Security.Cryptography.X509Certificates.X509Store 'TrustedPublisher', 'LocalMachine'
+          $store.Open('ReadWrite'); $store.Add($certificate); $store.Close()
+          Set-Service Audiosrv -StartupType Manual
+          Start-Service Audiosrv
+          $setup = Start-Process "$env:RUNNER_TEMP\vbcable\VBCABLE_Setup_x64.exe" -ArgumentList '-i', '-h' -PassThru
+          if (-not $setup.WaitForExit(60000)) { throw 'The setup of VB-CABLE did not end' }
+          Start-Sleep 5
+          Get-CimInstance Win32_SoundDevice | Format-Table Name, Status
 
       # A large download, so not on every push to master
       - name: Start Ollama
@@ -98,7 +133,8 @@ jobs:
 
       - name: Test
         shell: powershell
-        run: .github/test-windows.ps1 dist\Capture2Text test-output
+        timeout-minutes: 15
+        run: .github/test-windows.ps1 dist\Capture2Text test-output "$env:RUNNER_TEMP\speech-test\release\speech-test.exe"
 
       - uses: actions/upload-artifact@v4
         if: always()

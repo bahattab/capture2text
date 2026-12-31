@@ -1,0 +1,10 @@
+This folder is used by the AI voices of Capture2Text. You can delete it if you do not need them.
+
+Speech model and voices: Supertonic 3 by Supertone Inc., not modified
+  https://huggingface.co/Supertone/supertonic-3
+  License: OpenRAIL-M, in LICENSE.txt. You must follow its use-based restrictions (paragraph 5 and
+  Attachment A) when you use or share the model. For example, do not use it to deceive or harm others.
+
+ONNX Runtime by Microsoft (onnxruntime.dll)
+  https://github.com/microsoft/onnxruntime
+  License: MIT, in ONNX_Runtime_LICENSE.txt. Its third-party notices are in ONNX_Runtime_ThirdPartyNotices.txt.
