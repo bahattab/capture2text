@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $deps = $env:DEPS
 $work = "$env:RUNNER_TEMP\deps-src"
-New-Item -ItemType Directory -Force "$deps\bin", "$deps\tessdata", $work | Out-Null
+New-Item -ItemType Directory -Force "$deps\bin", $work | Out-Null
 
 function Get-Source($url, $file, $sha256) {
     curl.exe -fsSL --retry 3 -o $file $url
@@ -16,10 +16,6 @@ Get-Source https://codeload.github.com/DanBloomberg/leptonica/tar.gz/refs/tags/1
 Get-Source https://codeload.github.com/tesseract-ocr/tesseract/tar.gz/refs/tags/4.0.0 tesseract.tgz a1f5422ca49a32e5f35c54dee5112b11b99928fc9f4ee6695cdc6768d69f61dd
 Get-Source https://github.com/openssl/openssl/releases/download/OpenSSL_1_1_1w/openssl-1.1.1w.tar.gz openssl.tgz cf3098950cb4d853ad95c0841f1f9c6d3dc102dccfcacd521d93925208b76ac8
 foreach ($file in 'leptonica', 'tesseract', 'openssl') { tar -xf "$file.tgz" }
-
-$tessdata = 'https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0'
-Get-Source "$tessdata/eng.traineddata" "$deps\tessdata\eng.traineddata" 7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2
-Get-Source "$tessdata/ara.traineddata" "$deps\tessdata\ara.traineddata" e3206d3dc87fd50c24a0fb9f01838615911d25168f4e64415244b67d2bb3e729
 
 # Image formats for Leptonica. TIFF is required: screenshots are passed to Leptonica as TIFF.
 $vcpkg = $env:VCPKG_INSTALLATION_ROOT

@@ -99,8 +99,9 @@ nmake release
 
 The [*Windows build*](../../actions/workflows/windows.yml) workflow does all of this on GitHub: it compiles
 the libraries (`.github/build-deps.ps1`), builds and tests the program, and offers a ready-to-run 64-bit
-package, `Capture2Text-win64`, for download on the page of each run. The package contains the English and
-Arabic language files.
+package, `Capture2Text-win64`, for download on the page of each run. The package contains all languages of
+the [SourceForge project](https://sourceforge.net/projects/capture2text/files/Dictionaries/) (about 1.2 GB
+unpacked). You can delete the files that you do not need from its `tessdata` folder.
 
 Adding `CONFIG+=console` builds the command line version, `Capture2Text_CLI`. It does not include the
 AI feature.

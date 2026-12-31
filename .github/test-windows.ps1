@@ -99,6 +99,13 @@ $bmp.Save("$Output\input.png"); $g.Dispose(); $bmp.Dispose()
 $cli = (& "$Dist\Capture2Text_CLI.exe" -l English -i "$Output\input.png" | Out-String).Trim()
 Assert 'command line OCR' ($cli -eq $text) "'$cli'"
 
+# Every language file must appear in the app and load
+$languages = @(& "$Dist\Capture2Text_CLI.exe" --show-languages | Select-Object -Skip 1 | Where-Object { $_ })
+$files = @(Get-ChildItem "$Dist\tessdata\*.traineddata")
+Assert 'all languages are listed' ($languages.Count -eq $files.Count) "$($languages.Count) of $($files.Count)"
+$failed = @($languages | Where-Object { & "$Dist\Capture2Text_CLI.exe" -l $_ -i "$Output\input.png" | Out-Null; $LASTEXITCODE -ne 0 })
+Assert 'all languages load' ($failed.Count -eq 0) ($failed -join ', ')
+
 # 2. Screen capture: hotkey, mouse, OCR, popup, clipboard
 $window = Start-Process powershell -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', @"
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing

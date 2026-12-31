@@ -48,6 +48,16 @@ jobs:
             C:\Qt
           key: ${{ steps.cache.outputs.cache-primary-key }}
 
+      - id: languages
+        uses: actions/cache@v4
+        with:
+          path: C:\tessdata
+          key: tessdata-${{ hashFiles('.github/languages.sha256', '.github/download-languages.ps1') }}
+
+      - name: Download languages
+        if: steps.languages.outputs.cache-hit != 'true'
+        run: .github/download-languages.ps1 C:\tessdata
+
       - name: Build Capture2Text
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
@@ -69,7 +79,7 @@ jobs:
           & "$env:QT\bin\windeployqt.exe" --release --no-compiler-runtime "$dist\Capture2Text.exe"
           Copy-Item "$env:DEPS\bin\*.dll" $dist
           Copy-Item "$env:VCToolsRedistDir\x64\Microsoft.VC*.CRT\*.dll", "$env:VCToolsRedistDir\x64\Microsoft.VC*.OpenMP\*.dll" $dist
-          Copy-Item -Recurse "$env:DEPS\tessdata" $dist
+          Copy-Item -Recurse C:\tessdata $dist
 
       # A large download, so not on every push to master
       - name: Start Ollama

@@ -302,7 +302,7 @@ QMap<QString, QString> OcrEngine::populateLangMap()
     map.insert("Kazakh", "kaz");
     map.insert("Kirghiz", "kir");
     map.insert("Korean", "kor");
-    map.insert("Kurukh", "kru");
+    map.insert("Kurdish", "kur");
     map.insert("Lao", "lao");
     map.insert("Latin", "lat");
     map.insert("Latvian", "lav");
