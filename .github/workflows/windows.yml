@@ -53,7 +53,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: C:\tessdata
-          key: tessdata-${{ hashFiles('.github/languages.sha256', '.github/download-languages.ps1') }}
+          key: tessdata-${{ hashFiles('.github/*languages*') }}
 
       - name: Download languages
         if: steps.languages.outputs.cache-hit != 'true'

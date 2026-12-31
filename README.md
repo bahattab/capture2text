@@ -4,7 +4,9 @@ Capture2Text lets you OCR a part of the screen with a keyboard shortcut. The tex
 clipboard, shown in a popup window, or both. It can also be translated, read aloud, and processed with AI.
 
 This repository contains the Windows source code of Capture2Text **v4.7.0**: the original v4.6.3 plus the
-AI feature described below. Ready-to-run packages are on the [releases page](../../releases). The earlier macOS port, based on v4.6.2, is still available in the git history.
+AI feature described below. See [Credits](#credits) for the origin of the code. Ready-to-run packages are on
+the [releases page](../../releases). The earlier macOS port, based on v4.6.2, is still available in the git
+history.
 
 ## AI text processing
 
@@ -100,8 +102,13 @@ nmake release
 The [*Windows build*](../../actions/workflows/windows.yml) workflow does all of this on GitHub: it compiles
 the libraries (`.github/build-deps.ps1`), builds and tests the program, and offers a ready-to-run 64-bit
 package, `Capture2Text-win64`, for download on the page of each run. The package contains all languages of
-the [SourceForge project](https://sourceforge.net/projects/capture2text/files/Dictionaries/) (about 1.2 GB
-unpacked), with the newer English and Arabic files of the Tesseract project. You can delete the files that you do not need from its `tessdata` folder.
+the [SourceForge project](https://sourceforge.net/projects/capture2text/files/Dictionaries/). For
+99 of the 106, it has the newer files of the Tesseract project instead, because they are more accurate. You
+can delete the files that you do not need from its `tessdata` folder.
+
+Average share of wrong characters in 90 languages, measured with Tesseract 4.0.0 on two short, clean
+computer-made images per language: 8.4% with the SourceForge files, 1.3% with the newer files. Expect more
+errors in small, blurred or decorative text. No OCR program reads every text without errors.
 
 To publish a release, set the version in `main.cpp` and push a tag with the same number, for example
 `v4.7.0`. The workflow then builds, tests and publishes the package.
@@ -111,6 +118,15 @@ AI feature.
 
 The Tesseract language files (`*.traineddata`) belong in a `tessdata` folder next to the executable.
 
+## Credits
+
+- **Original program:** Capture2Text was created by Christopher Brochtrup, who holds the copyright to the
+  original code. This repository uses the source code of v4.6.3 published at
+  <https://sourceforge.net/projects/capture2text/>.
+- **New additions:** the features added after v4.6.3, such as the AI text processing, were added by
+  [@bahattab](https://github.com/bahattab). They are not part of the original project, and its author is
+  not responsible for them.
+
 ## License
 
-GNU General Public License, version 3 or later. Capture2Text was created by Christopher Brochtrup.
+GNU General Public License, version 3 or later, the same license as the original project.
