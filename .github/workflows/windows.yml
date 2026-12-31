@@ -3,9 +3,13 @@ name: Windows build
 on:
   push:
     branches: [master]
-    tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a release with the version of main.cpp
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -59,11 +63,6 @@ jobs:
         if: steps.languages.outputs.cache-hit != 'true'
         run: .github/download-languages.ps1 C:\tessdata
 
-      - name: Check that the tag matches the version of the app
-        if: github.ref_type == 'tag'
-        run: |
-          if (-not (Select-String -SimpleMatch "setApplicationVersion(`"$($env:GITHUB_REF_NAME.Substring(1))`")" main.cpp)) { throw 'main.cpp has another version' }
-
       - name: Build Capture2Text
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
@@ -113,12 +112,14 @@ jobs:
           path: dist
 
   release:
-    if: github.ref_type == 'tag'
+    if: inputs.publish && github.ref == 'refs/heads/master'
     needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
           name: Capture2Text-win64
@@ -129,11 +130,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          zip="Capture2Text_${GITHUB_REF_NAME}_64bit.zip"
+          tag="v$(sed -n 's/.*setApplicationVersion("\(.*\)").*/\1/p' main.cpp)"
+          zip="Capture2Text_${tag}_64bit.zip"
           (cd dist && zip -qr "../$zip" Capture2Text)
-          # The release exists already if the tag was created on the releases page
-          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "$zip" --clobber
-          else
-            gh release create "$GITHUB_REF_NAME" "$zip" --title "Capture2Text $GITHUB_REF_NAME" --generate-notes
-          fi
+          # Releases are immutable, so the package has to be there before the release is published.
+          # This command uploads it to a draft first.
+          gh release create "$tag" "$zip" --target "$GITHUB_SHA" --title "Capture2Text $tag" --generate-notes
