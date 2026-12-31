@@ -354,7 +354,7 @@ bool MainWindow::isAutoLang()
 }
 
 // Set the OCR language to the language of the image if automatic detection is on
-void MainWindow::detectOcrLang(const QImage &image)
+void MainWindow::detectOcrLang(QImage image)
 {
     if(!isAutoLang() || image.isNull())
     {

@@ -95,7 +95,7 @@ private:
     void translationComplete(QString phrase, QString translation, bool error);
     void setOcrEngineCommon();
     bool isAutoLang();
-    void detectOcrLang(const QImage &image);
+    void detectOcrLang(QImage image);
     void detectOcrLang(QPoint pt);
     void selectOcrLang(QString lang);
     QString getDebugImagePath(QString filename);
