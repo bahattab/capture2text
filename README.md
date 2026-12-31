@@ -5,7 +5,7 @@ clipboard, shown in a popup window, or both. It can also be translated, read alo
 
 Forked from cb4960 "[Capture2Text](https://sourceforge.net/projects/capture2text/)".
 
-This repository contains the Windows source code of Capture2Text **v4.8.0**: the original v4.6.3 plus
+This repository contains the Windows source code of Capture2Text **v4.8.1**: the original v4.6.3 plus
 automatic language detection and the AI feature described below. See [Credits](#credits) for the origin of the code. Ready-to-run packages are on
 the [releases page](../../releases). The earlier macOS port, based on v4.6.2, is still available in the git
 history.
@@ -101,7 +101,7 @@ Capture2Text detects the language of the text at each capture. You do not have t
 - The detection finds the script first, such as Latin, Arabic or Cyrillic. Then it uses the language detection of
   Windows to tell the languages of that script apart, such as English and French.
 - Short text, with fewer than 15 letters, does not show which language of a script it is. Capture2Text then keeps
-  the last language if it uses that script. The script of only one or two short words can also be wrong.
+  the last language if it uses that script. The script of a single short word can also be wrong.
 - It works best with one language per capture, and makes a capture a little slower.
 - These languages have scripts that cannot be detected, so select them yourself: Amharic, Burmese, Central Khmer,
   Cherokee, Dzongkha, Georgian, Gujarati, Inuktitut, Lao, Odiya, Panjabi, Sinhala, Syriac, Tibetan and Tigrinya.

@@ -36,6 +36,9 @@ along with Capture2Text.  If not, see <http://www.gnu.org/licenses/>.
 #include <elscore.h>
 #include <elssrvc.h>
 
+// Height in pixels of an enlarged capture with a few lines at most
+static const int maxShortTextHeight = 750;
+
 // The languages of each script. The first one is tried first. osd.traineddata cannot detect all of these scripts.
 // All other languages use the Latin script.
 static const QMap<QString, QStringList> scriptLangs =
@@ -275,9 +278,12 @@ void LangDetector::detect(PIX *pixs, OcrEngine &ocrEngine)
     QMutexLocker locker(&mutex);
 
     const QString previousLang = ocrEngine.getLang();
-    QStringList candidates;
+    QString bestLang = previousLang;
+    QString bestText;
+    int bestConfidence = 0;
+    QStringList triedLangs;
 
-    for(const QString &script : detectScripts(pixs))
+    auto tryScript = [&](const QString &script)
     {
         QStringList langs = getInstalledLangsOfScript(script);
 
@@ -291,35 +297,55 @@ void LangDetector::detect(PIX *pixs, OcrEngine &ocrEngine)
             {
                 langs.prepend(previousLang);
             }
-
-            candidates.append(langs);
         }
-        else
+        else if(!langs.isEmpty())
         {
-            candidates.append(langs.contains(previousLang) ? previousLang : langs[0]);
+            langs = QStringList(langs.contains(previousLang) ? previousLang : langs[0]);
         }
+
+        for(const QString &lang : langs)
+        {
+            if(triedLangs.contains(lang) || (ocrEngine.getLang() != lang && !ocrEngine.setLang(lang)))
+            {
+                continue;
+            }
+
+            triedLangs.append(lang);
+            QString text = ocrEngine.performOcr(pixs, false);
+
+            if(ocrEngine.getConfidence() > bestConfidence)
+            {
+                bestConfidence = ocrEngine.getConfidence();
+                bestLang = lang;
+                bestText = text;
+            }
+        }
+    };
+
+    for(const QString &script : detectScripts(pixs))
+    {
+        tryScript(script);
     }
 
-    candidates.removeDuplicates();
-
-    QString bestLang = previousLang;
-    QString bestText;
-    int bestConfidence = 0;
-
-    for(const QString &lang : candidates)
+    // Script detection is often wrong about a few words, such as a menu item
+    if(pixs->h < maxShortTextHeight)
     {
-        if(ocrEngine.getLang() != lang && !ocrEngine.setLang(lang))
+        // Many letters look the same in these scripts, so each can be read as another with some confidence
+        for(const QString &script : {"Latin", "Cyrillic", "Greek"})
         {
-            continue;
+            tryScript(script);
         }
 
-        QString text = ocrEngine.performOcr(pixs, false);
+        // Text in the wrong script has a lower confidence than this. Do not try more scripts:
+        // others, such as Thai, can be confident about any text.
+        const int readableConfidence = 75;
 
-        if(ocrEngine.getConfidence() > bestConfidence)
+        for(const QString &script : {"Arabic", "Hebrew"})
         {
-            bestConfidence = ocrEngine.getConfidence();
-            bestLang = lang;
-            bestText = text;
+            if(bestConfidence < readableConfidence)
+            {
+                tryScript(script);
+            }
         }
     }
 

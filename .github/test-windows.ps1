@@ -100,12 +100,12 @@ function Save-TextImage($string, $file, $width, $height, $fontSize, $fontName = 
 }
 
 # A white window with one line of text, in the area that Invoke-Capture captures
-function Show-Text($string) {
+function Show-Text($string, $fontName = 'Arial', $fontSize = 32) {
     if ($script:window) { $script:window.Kill() }
     $code = @"
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 `$f = New-Object Windows.Forms.Form -Property @{ FormBorderStyle='None'; StartPosition='Manual'; Location='100,100'; Size='720,180'; BackColor='White' }
-`$f.Controls.Add((New-Object Windows.Forms.Label -Property @{ Text='$string'; Font=(New-Object Drawing.Font 'Arial', 32); Location='20,60'; AutoSize=`$true }))
+`$f.Controls.Add((New-Object Windows.Forms.Label -Property @{ Text='$string'; Font=(New-Object Drawing.Font '$fontName', $fontSize); Location='20,60'; AutoSize=`$true }))
 [Windows.Forms.Application]::Run(`$f)
 "@
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($code))
@@ -141,6 +141,20 @@ foreach ($sample in $samples.PSObject.Properties) {
 }
 Assert 'automatic language detection' ($wrong.Count -eq 0) "Wrong: $($wrong -join ', ')"
 
+# A few words, in the font of Windows and the size of menu items and headings
+$wrong = @()
+foreach ($sample in (Get-Content -Raw -Encoding UTF8 "$PSScriptRoot\short-samples.json" | ConvertFrom-Json).PSObject.Properties) {
+    foreach ($phrase in $sample.Value) {
+        foreach ($size in 9, 14) {
+            Save-TextImage $phrase "$Output\short.png" 420 70 $size 'Segoe UI'
+            $line = (& "$Dist\Capture2Text_CLI.exe" -l Automatic --output-format '${language}|${capture}' -i "$Output\short.png" | Out-String).Trim()
+            Write-Host "$($sample.Name) ${size}: $line ($phrase)"
+            if ($line.Split('|')[0] -ne $sample.Name) { $wrong += "$phrase $size" }
+        }
+    }
+}
+Assert 'automatic language detection of a few words' ($wrong.Count -eq 0) "Wrong: $($wrong -join ', ')"
+
 # 2. Screen capture: hotkey, mouse, OCR, popup, clipboard
 $script:window = $null
 try {
@@ -151,6 +165,13 @@ try {
     $captured = Invoke-Capture
     Save-Screen 'automatic-language'
     Assert 'screen capture with automatic language' ($captured -eq $russian) "'$captured'"
+
+    # A menu item in English, after a capture in Russian
+    Show-Text 'Enable Text-to-speech' 'Segoe UI' 12
+    Start-App "[OCR]`r`nLanguage=Russian`r`n"
+    $captured = Invoke-Capture
+    Save-Screen 'automatic-language-short'
+    Assert 'screen capture of a few words' ($captured -eq 'Enable Text-to-speech') "'$captured'"
 
     Show-Text $text
 
