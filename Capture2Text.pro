@@ -45,6 +45,7 @@ SOURCES += main.cpp\
     PostProcess.cpp \
     PreProcess.cpp \
     OcrEngine.cpp \
+    LangDetector.cpp \
     UtilsCommon.cpp
 
 
@@ -58,6 +59,7 @@ HEADERS  += \
     PreProcess.h \
     PreProcessCommon.h \
     OcrEngine.h \
+    LangDetector.h \
     UtilsCommon.h
 
 !console {
@@ -154,6 +156,9 @@ HEADERS  += \
 }
 
 LIBS += -luser32
+
+# Language detection of Windows
+LIBS += -lelscore
 
 # Used to encrypt the AI API keys
 !console: LIBS += -lcrypt32

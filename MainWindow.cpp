@@ -299,6 +299,8 @@ QString MainWindow::ocrCaptureBoxArea()
         image.save(getDebugImagePath("debug_capture.png"));
     }
 
+    detectOcrLang(image);
+
     preProcess.setVerticalOrientation(isOrientationVertical());
     preProcess.setRemoveFurigana(UtilsLang::languageSupportsFurigana(Settings::getOcrLang()));
     preProcess.setScaleFactor(Settings::getOcrScaleFactor());
@@ -346,6 +348,62 @@ QString MainWindow::ocrCaptureBoxArea()
     return ocrText;
 }
 
+bool MainWindow::isAutoLang()
+{
+    return Settings::getOcrAutoLang() && LangDetector::isAvailable();
+}
+
+// Set the OCR language to the language of the image if automatic detection is on
+void MainWindow::detectOcrLang(const QImage &image)
+{
+    if(!isAutoLang() || image.isNull())
+    {
+        return;
+    }
+
+    preProcess.setVerticalOrientation(false);
+    preProcess.setRemoveFurigana(false);
+    preProcess.setScaleFactor(Settings::getOcrScaleFactor());
+
+    PIX *inPixs = preProcess.convertImageToPix(image);
+    PIX *pixs = preProcess.processImage(inPixs, false, false);
+    pixDestroy(&inPixs);
+
+    if(pixs == nullptr)
+    {
+        return;
+    }
+
+    setOcrEngineCommon();
+    ocrEngine->setVerticalOrientation(false);
+    langDetector.detect(pixs, *ocrEngine);
+    pixDestroy(&pixs);
+
+    // Translation, speech and replacements use the language of the settings
+    if(Settings::getOcrLang() != ocrEngine->getLang())
+    {
+        Settings::setOcrLang(ocrEngine->getLang());
+        QMetaObject::invokeMethod(this, "updateTrayIconToolTip", Qt::QueuedConnection);
+    }
+}
+
+// Detect the language of the text around a point of the screen
+void MainWindow::detectOcrLang(QPoint pt)
+{
+    if(isAutoLang())
+    {
+        QRect rect(pt.x() - 300, pt.y() - 60, 600, 120);
+        detectOcrLang(UtilsImg::takeScreenshot(rect.intersected(QDesktopWidget().screenGeometry(pt))));
+    }
+}
+
+// The user selected a language, or automatic detection
+void MainWindow::selectOcrLang(QString lang)
+{
+    Settings::setOcrAutoLang(lang == LangDetector::automatic);
+    setOcrLang(lang == LangDetector::automatic ? Settings::getOcrLang() : lang);
+}
+
 void MainWindow::setOcrEngineCommon()
 {
     if(Settings::getOcrEnableWhitelist())
@@ -376,6 +434,8 @@ QString MainWindow::getDebugImagePath(QString filename)
 
 void MainWindow::performForwardTextLineCapture(QPoint pt)
 {
+    detectOcrLang(pt);
+
     int idealRectWidth = Settings::getForwardTextLineCaptureWidth();
     int idealRectHalfWidth = idealRectWidth / 2;
     int idealRectLength = Settings::getForwardTextLineCaptureLength();
@@ -504,6 +564,8 @@ void MainWindow::performForwardTextLineCapture(QPoint pt)
 
 void MainWindow::performTextLineCapture(QPoint pt)
 {
+    detectOcrLang(pt);
+
     int idealRectWidth = Settings::getTextLineCaptureWidth();
     int idealRectHalfWidth = idealRectWidth / 2;
     int idealRectLength = Settings::getTextLineCaptureLength();
@@ -619,6 +681,8 @@ void MainWindow::performTextLineCapture(QPoint pt)
 
 void MainWindow::performBubbleCapture(QPoint pt)
 {
+    detectOcrLang(pt);
+
     int idealRectWidth = Settings::getBubbleCaptureWidth();
     int idealRectHalfWidth = idealRectWidth / 2;
     int idealRectHeight = Settings::getBubbleCaptureHeight();
@@ -776,11 +840,11 @@ void MainWindow::selectOutputPopupFromMenu()
 
 void MainWindow::setOcrLang(QString lang)
 {
-    actionGroupOcrLang->checkedAction()->setChecked(false);
+    QString checkedLang = isAutoLang() ? LangDetector::automatic : lang;
 
     for(auto action : actionGroupOcrLang->actions())
     {
-        if(action->text() == lang)
+        if(action->text() == checkedLang)
         {
             action->setChecked(true);
             break;
@@ -903,7 +967,7 @@ void MainWindow::selectLangFromMenu()
 {
     QAction *action = actionGroupOcrLang->checkedAction();
     QString lang = action->text();
-    setOcrLang(lang);
+    selectOcrLang(lang);
 }
 
 void MainWindow::selectTextOrientationAutoFromMenu()
@@ -1065,7 +1129,7 @@ void MainWindow::hotkeyPressed(int id)
 
         if(OcrEngine::isLangInstalled(lang))
         {
-            setOcrLang(lang);
+            selectOcrLang(lang);
             createInfoBoxAndShow(lang);
         }
         else
@@ -1079,7 +1143,7 @@ void MainWindow::hotkeyPressed(int id)
 
         if(OcrEngine::isLangInstalled(lang))
         {
-            setOcrLang(lang);
+            selectOcrLang(lang);
             createInfoBoxAndShow(lang);
         }
         else
@@ -1093,7 +1157,7 @@ void MainWindow::hotkeyPressed(int id)
 
         if(OcrEngine::isLangInstalled(lang))
         {
-            setOcrLang(lang);
+            selectOcrLang(lang);
             createInfoBoxAndShow(lang);
         }
         else
@@ -1158,7 +1222,7 @@ void MainWindow::setTextOrientation(QString orientation)
 void MainWindow::updateTrayIconToolTip()
 {
     QString curLang = Settings::getOcrLang();
-    QString toolTipText = "Capture2Text - " + curLang;
+    QString toolTipText = "Capture2Text - " + curLang + (isAutoLang() ? " (" + LangDetector::automatic + ")" : "");
 
     if(UtilsLang::languageSupportsVerticalOrientation(curLang))
     {
@@ -1220,6 +1284,16 @@ void MainWindow::createTrayMenu()
 
     QStringList installedNames = ocrEngine->getInstalledLangs();
     QString savedLang = Settings::getOcrLang();
+
+    if(LangDetector::isAvailable())
+    {
+        installedNames.prepend(LangDetector::automatic);
+    }
+
+    if(isAutoLang())
+    {
+        savedLang = LangDetector::automatic;
+    }
 
     for(auto langName : installedNames)
     {

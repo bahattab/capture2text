@@ -24,6 +24,7 @@ along with Capture2Text.  If not, see <http://www.gnu.org/licenses/>.
 #include <QFileDialog>
 #include <QTextToSpeech>
 
+#include "LangDetector.h"
 #include "OcrEngine.h"
 #include "Settings.h"
 #include "SettingsDialog.h"
@@ -63,6 +64,11 @@ void SettingsDialog::init()
     ui->listWidgetTabs->setCurrentRow(0);
 
     ui->samplePreviewBox->setIsCaptureBoxSample(false);
+
+    if(LangDetector::isAvailable())
+    {
+        ui->comboBoxOcrCurrentLang->addItem(LangDetector::automatic);
+    }
 
     ui->comboBoxOcrCurrentLang->addItems(OcrEngine::getInstalledLangs());
     ui->comboBoxOcrQuickAccess1->addItems(OcrEngine::getInstalledLangs());
@@ -126,6 +132,12 @@ void SettingsDialog::showEvent(QShowEvent *event)
     ui->widgetHotkeyBlacklist->setHotkey(Hotkey(Settings::getHotkeyBlacklist()));
 
     ui->comboBoxOcrCurrentLang->setCurrentText(Settings::getOcrLang());
+
+    if(Settings::getOcrAutoLang() && LangDetector::isAvailable())
+    {
+        ui->comboBoxOcrCurrentLang->setCurrentText(LangDetector::automatic);
+    }
+
     ui->comboBoxOcrQuickAccess1->setCurrentText(Settings::getOcrQuickAccessLang1());
     ui->comboBoxOcrQuickAccess2->setCurrentText(Settings::getOcrQuickAccessLang2());
     ui->comboBoxOcrQuickAccess3->setCurrentText(Settings::getOcrQuickAccessLang3());
@@ -320,7 +332,21 @@ void SettingsDialog::on_SettingsDialog_accepted()
     Settings::setHotkeyWhitelist(ui->widgetHotkeyWhitelist->getHotkey().toStr());
     Settings::setHotkeyBlacklist(ui->widgetHotkeyBlacklist->getHotkey().toStr());
 
-    Settings::setOcrLang(ui->comboBoxOcrCurrentLang->currentText());
+    if(ui->comboBoxOcrCurrentLang->currentText() == LangDetector::automatic)
+    {
+        Settings::setOcrAutoLang(true);
+    }
+    else
+    {
+        // Without osd.traineddata, "Automatic" is not in the list and the setting must stay
+        if(LangDetector::isAvailable())
+        {
+            Settings::setOcrAutoLang(false);
+        }
+
+        Settings::setOcrLang(ui->comboBoxOcrCurrentLang->currentText());
+    }
+
     Settings::setOcrQuickAccessLang1(ui->comboBoxOcrQuickAccess1->currentText());
     Settings::setOcrQuickAccessLang2(ui->comboBoxOcrQuickAccess2->currentText());
     Settings::setOcrQuickAccessLang3(ui->comboBoxOcrQuickAccess3->currentText());
@@ -522,7 +548,11 @@ void SettingsDialog::on_pushButtonOcrBlackListAddNumbers_clicked()
 
 void SettingsDialog::on_labelOcrOptions1Reset_linkActivated(const QString &)
 {
-    if(OcrEngine::isLangInstalled(Settings::defaultOcrLang))
+    if(LangDetector::isAvailable())
+    {
+        ui->comboBoxOcrCurrentLang->setCurrentText(LangDetector::automatic);
+    }
+    else if(OcrEngine::isLangInstalled(Settings::defaultOcrLang))
     {
         ui->comboBoxOcrCurrentLang->setCurrentText(Settings::defaultOcrLang);
     }

@@ -218,6 +218,7 @@ QString OcrEngine::performOcr(PIX *pixs, bool singleTextLine)
 
     char *outText = tessApi->GetUTF8Text();
     QString ocrText(outText);
+    confidence = tessApi->MeanTextConf();
 
     tessApi->Clear();
 

@@ -1,0 +1,322 @@
+/*
+Copyright (C) 2010-2017 Christopher Brochtrup
+
+This file is part of Capture2Text.
+
+Capture2Text is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+Capture2Text is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with Capture2Text.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+#include <algorithm>
+
+#include <QCoreApplication>
+#include <QDebug>
+#include <QDir>
+#include <QFile>
+#include <QLocale>
+#include <QMap>
+#include <QPair>
+#include <QRegularExpression>
+
+#include "LangDetector.h"
+#include "osdetect.h"
+#include "unicharset.h"
+
+#include <Windows.h>
+#include <elscore.h>
+#include <elssrvc.h>
+
+// The languages of each script that Tesseract can detect. The first one is tried first.
+// All other languages use the Latin script.
+static const QMap<QString, QStringList> scriptLangs =
+{
+    { "Arabic", { "Arabic", "Persian", "Urdu", "Pushto", "Uighur", "Kurdish" } },
+    { "Bengali", { "Bengali", "Assamese" } },
+    { "Canadian_Aboriginal", { "Inuktitut" } },
+    { "Cherokee", { "Cherokee" } },
+    { "Cyrillic", { "Russian", "Ukrainian", "Bulgarian", "Serbian", "Belarusian", "Macedonian", "Kazakh",
+                    "Kirghiz", "Tajik", "Uzbek (Alternate)", "Azerbaijani (Alternate)" } },
+    { "Devanagari", { "Hindi", "Marathi", "Nepali", "Sanskrit" } },
+    { "Ethiopic", { "Amharic", "Tigrinya" } },
+    { "Fraktur", { "Frankish", "German (Alternate)", "Danish (Alternate)", "Slovak (Alternate)" } },
+    { "Georgian", { "Georgian", "Georgian (Old)" } },
+    { "Greek", { "Greek", "Ancient Greek" } },
+    { "Gujarati", { "Gujarati" } },
+    { "Gurmukhi", { "Panjabi" } },
+    { "Han", { "Chinese - Simplified", "Chinese - Traditional" } },
+    { "Hebrew", { "Hebrew", "Yiddish" } },
+    { "Japanese", { "Japanese" } },
+    { "Kannada", { "Kannada" } },
+    { "Khmer", { "Central Khmer" } },
+    { "Korean", { "Korean" } },
+    { "Lao", { "Lao" } },
+    { "Malayalam", { "Malayalam" } },
+    { "Myanmar", { "Burmese" } },
+    { "Oriya", { "Odiya" } },
+    { "Sinhala", { "Sinhala" } },
+    { "Syriac", { "Syriac" } },
+    { "Tamil", { "Tamil" } },
+    { "Telugu", { "Telugu" } },
+    { "Thai", { "Thai" } },
+    { "Tibetan", { "Tibetan", "Dzongkha" } }
+};
+
+const QString LangDetector::automatic = "Automatic";
+
+// Windows language codes whose Qt name differs from the name of the OCR language
+static const QMap<QString, QString> textLangNames =
+{
+    { "fil", "Tagalog" }, { "ky", "Kirghiz" }, { "nb", "Norwegian" }, { "nn", "Norwegian" }, { "no", "Norwegian" },
+    { "or", "Odiya" }, { "pa", "Panjabi" }, { "ps", "Pushto" }, { "tl", "Tagalog" }, { "ug", "Uighur" }
+};
+
+LangDetector::LangDetector()
+    : osdApi(nullptr)
+{
+}
+
+LangDetector::~LangDetector()
+{
+    delete osdApi;
+}
+
+static QString getTessdataPath()
+{
+    return QCoreApplication::applicationDirPath() + QDir::separator() + "tessdata";
+}
+
+bool LangDetector::isAvailable()
+{
+    return QFile::exists(getTessdataPath() + QDir::separator() + "osd.traineddata");
+}
+
+QStringList LangDetector::getInstalledLangsOfScript(QString script)
+{
+    QStringList installed = OcrEngine::getInstalledLangs();
+    QStringList langs;
+
+    if(script == "Latin")
+    {
+        langs = installed;
+        langs.removeAll("Math/Equations");
+
+        for(const QStringList &others : scriptLangs)
+        {
+            for(const QString &lang : others)
+            {
+                langs.removeAll(lang);
+            }
+        }
+
+        if(langs.removeAll("English") > 0)
+        {
+            langs.prepend("English");
+        }
+    }
+    else
+    {
+        for(const QString &lang : scriptLangs.value(script))
+        {
+            if(installed.contains(lang))
+            {
+                langs.append(lang);
+            }
+        }
+    }
+
+    return langs;
+}
+
+QStringList LangDetector::detectScripts(PIX *pixs)
+{
+    if(osdApi == nullptr)
+    {
+        osdApi = new tesseract::TessBaseAPI();
+
+        if(osdApi->Init(getTessdataPath().toLocal8Bit().constData(), "osd", tesseract::OEM_TESSERACT_ONLY))
+        {
+            qDebug() << "Unable to initialize script detection";
+            delete osdApi;
+            osdApi = nullptr;
+            return QStringList();
+        }
+
+        osdApi->SetVariable("min_characters_to_try", "10");
+        osdApi->SetPageSegMode(tesseract::PageSegMode::PSM_OSD_ONLY);
+    }
+
+    // Script detection needs more characters than a word or two, so repeat short text
+    const int minHeight = 600;
+    int repeat = qBound(1, minHeight / qMax(1, (int)pixs->h), 12);
+    PIX *repeated = pixCreate(pixs->w, pixs->h * repeat, pixs->d);
+
+    if(repeated == nullptr)
+    {
+        return QStringList();
+    }
+
+    pixCopyColormap(repeated, pixs);
+
+    for(int i = 0; i < repeat; i++)
+    {
+        pixRasterop(repeated, 0, pixs->h * i, pixs->w, pixs->h, PIX_SRC, pixs, 0, 0);
+    }
+
+    osdApi->SetImage(repeated);
+    osdApi->SetSourceResolution(300);
+
+    OSResults results;
+    bool success = osdApi->DetectOS(&results);
+    QList<QPair<float, QString>> scores;
+
+    if(success)
+    {
+        // Only upright text can be captured, so use the scores of orientation 0
+        for(int id = 0; id < results.unicharset->get_script_table_size(); id++)
+        {
+            QString script = results.unicharset->get_script_from_script_id(id);
+
+            if(results.scripts_na[0][id] > 0 && !getInstalledLangsOfScript(script).isEmpty())
+            {
+                scores.append(qMakePair(results.scripts_na[0][id], script));
+            }
+        }
+    }
+
+    osdApi->Clear();
+    pixDestroy(&repeated);
+
+    std::sort(scores.begin(), scores.end(), [](const QPair<float, QString> &a, const QPair<float, QString> &b) { return a.first > b.first; });
+
+    QStringList scripts;
+
+    for(const auto &score : scores)
+    {
+        if(score.first >= scores[0].first * 0.5)
+        {
+            scripts.append(score.second);
+        }
+    }
+
+    return scripts.mid(0, 3);
+}
+
+// Returns an empty string if the language is unknown or not in langs
+QString LangDetector::detectTextLang(QString text, QStringList langs)
+{
+    // Too few letters to be sure
+    if(text.count(QRegularExpression("\\p{L}")) < 15)
+    {
+        return "";
+    }
+
+    MAPPING_ENUM_OPTIONS options;
+    ZeroMemory(&options, sizeof(options));
+    options.Size = sizeof(options);
+    options.pGuid = const_cast<GUID*>(&ELS_GUID_LANGUAGE_DETECTION);
+
+    PMAPPING_SERVICE_INFO services = nullptr;
+    DWORD serviceCount = 0;
+
+    if(FAILED(MappingGetServices(&options, &services, &serviceCount)) || serviceCount == 0)
+    {
+        qDebug() << "Windows language detection is not available";
+        return "";
+    }
+
+    MAPPING_PROPERTY_BAG bag;
+    ZeroMemory(&bag, sizeof(bag));
+    bag.Size = sizeof(bag);
+
+    QString result;
+
+    if(SUCCEEDED(MappingRecognizeText(services, (LPCWSTR)text.utf16(), text.length(), 0, nullptr, &bag)))
+    {
+        if(bag.dwRangesCount > 0)
+        {
+            // Null-separated list of language codes, the most likely one first
+            QString code = QString::fromWCharArray((const wchar_t*)bag.prgResultRanges[0].pData).section('-', 0, 0);
+            result = textLangNames.value(code, QLocale::languageToString(QLocale(code).language()));
+        }
+
+        MappingFreePropertyBag(&bag);
+    }
+
+    MappingFreeServices(services);
+
+    return langs.contains(result) ? result : "";
+}
+
+void LangDetector::detect(PIX *pixs, OcrEngine &ocrEngine)
+{
+    QMutexLocker locker(&mutex);
+
+    const QString previousLang = ocrEngine.getLang();
+    QStringList candidates;
+
+    for(const QString &script : detectScripts(pixs))
+    {
+        QStringList langs = getInstalledLangsOfScript(script);
+
+        if(script == "Han")
+        {
+            // Simplified and Traditional have different characters, so confidence tells them apart
+            candidates.append(langs);
+        }
+        else
+        {
+            candidates.append(langs.contains(previousLang) ? previousLang : langs[0]);
+        }
+    }
+
+    QString bestLang = previousLang;
+    QString bestText;
+    int bestConfidence = -1;
+
+    for(const QString &lang : candidates)
+    {
+        if(ocrEngine.getLang() != lang && !ocrEngine.setLang(lang))
+        {
+            continue;
+        }
+
+        QString text = ocrEngine.performOcr(pixs, false);
+
+        if(ocrEngine.getConfidence() > bestConfidence)
+        {
+            bestConfidence = ocrEngine.getConfidence();
+            bestLang = lang;
+            bestText = text;
+        }
+    }
+
+    for(const QString &script : scriptLangs.keys() + QStringList("Latin"))
+    {
+        QStringList langs = getInstalledLangsOfScript(script);
+
+        if(script != "Han" && langs.contains(bestLang) && langs.length() > 1)
+        {
+            QString textLang = detectTextLang(bestText, langs);
+
+            if(!textLang.isEmpty())
+            {
+                bestLang = textLang;
+            }
+        }
+    }
+
+    if(ocrEngine.getLang() != bestLang)
+    {
+        ocrEngine.setLang(bestLang);
+    }
+}

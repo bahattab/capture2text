@@ -24,6 +24,7 @@ along with Capture2Text.  If not, see <http://www.gnu.org/licenses/>.
 #include <QFile>
 #include <QString>
 #include <QDateTime>
+#include "LangDetector.h"
 #include "OcrEngine.h"
 #include "PreProcess.h"
 
@@ -46,6 +47,7 @@ private:
     QString postProcessText(QString ocrText);
     bool convertStringToRect(QString str, QRect &rect);
     QString ocrScreenRect(QRect rect);
+    void detectLang(PIX *inPixs);
     QImage takeScreenshot(QRect rect);
     void outputOcrText(QString ocrText);
     void outputToFile(QString ocrText);
@@ -58,6 +60,8 @@ private:
     QString outputFormat;
     PreProcess imagePreprocessor;
     OcrEngine *ocrEngine;
+    LangDetector langDetector;
+    bool autoLang = false;
     bool debug;
     bool debugAppendTimestamp;
     bool keepLineBreaks;

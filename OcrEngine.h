@@ -43,6 +43,10 @@ public:
     QString performOcr(PIX *pixs, bool singleLine);
 
     QString getLang() { return lang; }
+
+    // Confidence of the last performOcr(), 0-100
+    int getConfidence() const { return confidence; }
+
     bool getVerticalOrientation() const { return verticalOrientation; }
     void setVerticalOrientation(bool value) { verticalOrientation = value; }
 
@@ -66,6 +70,7 @@ private:
 
     QMutex mutex;
     QString lang;
+    int confidence = 0;
     bool verticalOrientation = false;
     QString whitelist;
     QString blacklist;

@@ -28,6 +28,7 @@ along with Capture2Text.  If not, see <http://www.gnu.org/licenses/>.
 
 #include "AboutDialog.h"
 #include "CaptureBox.h"
+#include "LangDetector.h"
 #include "OcrEngine.h"
 #include "PopupDialog.h"
 #include "PreProcess.h"
@@ -93,6 +94,10 @@ private:
     void outputOcrTextPhase2(QString text, QString translation);
     void translationComplete(QString phrase, QString translation, bool error);
     void setOcrEngineCommon();
+    bool isAutoLang();
+    void detectOcrLang(const QImage &image);
+    void detectOcrLang(QPoint pt);
+    void selectOcrLang(QString lang);
     QString getDebugImagePath(QString filename);
 
     enum HotkeyAction
@@ -115,6 +120,7 @@ private:
     Preview *previewBox;
     Preview *infoBox;
     OcrEngine *ocrEngine;
+    LangDetector langDetector;
     PreProcess preProcess;
     QSystemTrayIcon *trayIcon;
     QDateTime captureTimestamp;
