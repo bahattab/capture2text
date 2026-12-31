@@ -212,13 +212,13 @@ QStringList LangDetector::detectScripts(PIX *pixs)
     return scripts.mid(0, 3);
 }
 
-// Returns an empty string if the language is unknown or not in langs
-QString LangDetector::detectTextLang(QString text, QStringList langs)
+// Returns the languages in langs that the text may be in, the most likely one first
+QStringList LangDetector::detectTextLangs(QString text, QStringList langs)
 {
     // Too few letters to be sure
     if(text.count(QRegularExpression("\\p{L}")) < 15)
     {
-        return "";
+        return QStringList();
     }
 
     MAPPING_ENUM_OPTIONS options;
@@ -232,22 +232,34 @@ QString LangDetector::detectTextLang(QString text, QStringList langs)
     if(FAILED(MappingGetServices(&options, &services, &serviceCount)) || serviceCount == 0)
     {
         qDebug() << "Windows language detection is not available";
-        return "";
+        return QStringList();
     }
 
     MAPPING_PROPERTY_BAG bag;
     ZeroMemory(&bag, sizeof(bag));
     bag.Size = sizeof(bag);
 
-    QString result;
+    QStringList result;
 
     if(SUCCEEDED(MappingRecognizeText(services, (LPCWSTR)text.utf16(), text.length(), 0, nullptr, &bag)))
     {
         if(bag.dwRangesCount > 0)
         {
             // Null-separated list of language codes, the most likely one first
-            QString code = QString::fromWCharArray((const wchar_t*)bag.prgResultRanges[0].pData).section('-', 0, 0);
-            result = textLangNames.value(code, QLocale::languageToString(QLocale(code).language()));
+            const wchar_t *code = (const wchar_t*)bag.prgResultRanges[0].pData;
+
+            while(*code != 0)
+            {
+                QString name = QString::fromWCharArray(code).section('-', 0, 0);
+                QString lang = textLangNames.value(name, QLocale::languageToString(QLocale(name).language()));
+
+                if(langs.contains(lang))
+                {
+                    result.append(lang);
+                }
+
+                code += wcslen(code) + 1;
+            }
         }
 
         MappingFreePropertyBag(&bag);
@@ -255,7 +267,7 @@ QString LangDetector::detectTextLang(QString text, QStringList langs)
 
     MappingFreeServices(services);
 
-    return langs.contains(result) ? result : "";
+    return result;
 }
 
 void LangDetector::detect(PIX *pixs, OcrEngine &ocrEngine)
@@ -317,12 +329,32 @@ void LangDetector::detect(PIX *pixs, OcrEngine &ocrEngine)
 
         if(script != "Han" && langs.contains(bestLang) && langs.length() > 1)
         {
-            QString textLang = detectTextLang(bestText, langs);
+            QStringList textLangs = detectTextLangs(bestText, langs);
 
-            if(!textLang.isEmpty())
+            // Text that was read as the wrong language misleads the detection. In these scripts, the right
+            // language is the one with the most confidence. In others, it is not: Arabic is too confident.
+            if(script == "Latin" || script == "Cyrillic")
             {
-                bestLang = textLang;
+                for(const QString &lang : textLangs)
+                {
+                    if(lang != bestLang && ocrEngine.setLang(lang))
+                    {
+                        ocrEngine.performOcr(pixs, false);
+
+                        if(ocrEngine.getConfidence() > bestConfidence)
+                        {
+                            bestConfidence = ocrEngine.getConfidence();
+                            bestLang = lang;
+                        }
+                    }
+                }
             }
+            else if(!textLangs.isEmpty())
+            {
+                bestLang = textLangs[0];
+            }
+
+            break;
         }
     }
 

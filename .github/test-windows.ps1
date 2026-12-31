@@ -90,11 +90,11 @@ function Invoke-Ai {
     (Get-Control 'pushButtonAiRun').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
 }
 
-function Save-TextImage($string, $file, $width, $height, $fontSize) {
+function Save-TextImage($string, $file, $width, $height, $fontSize, $fontName = 'Arial') {
     $bmp = New-Object Drawing.Bitmap $width, $height
     $g = [Drawing.Graphics]::FromImage($bmp)
     $g.Clear([Drawing.Color]::White)
-    $g.DrawString($string, (New-Object Drawing.Font 'Arial', $fontSize), [Drawing.Brushes]::Black,
+    $g.DrawString($string, (New-Object Drawing.Font $fontName, $fontSize), [Drawing.Brushes]::Black,
         (New-Object Drawing.RectangleF 10, 30, ($width - 20), ($height - 40)))
     $bmp.Save($file); $g.Dispose(); $bmp.Dispose()
 }
@@ -131,7 +131,9 @@ $samples = Get-Content -Raw -Encoding UTF8 "$PSScriptRoot\language-samples.json"
 $wrong = @()
 foreach ($sample in $samples.PSObject.Properties) {
     $image = "$Output\language-$($sample.Name).png"
-    Save-TextImage $sample.Value $image 700 160 16
+    # Arial has no Chinese characters, and Windows takes those of Simplified Chinese from two different fonts
+    $font = if ($sample.Name -eq 'Chinese - Simplified') { 'Microsoft YaHei' } else { 'Arial' }
+    Save-TextImage $sample.Value $image 700 160 16 $font
     $time = Measure-Command { $script:line = (& "$Dist\Capture2Text_CLI.exe" -l Automatic --output-format '${language}|${capture}' -i $image | Out-String).Trim() }
     $detected = $script:line.Split('|')[0]
     Write-Host "$($sample.Name): $detected, $([int]$time.TotalMilliseconds) ms, $($script:line.Split('|')[1])"

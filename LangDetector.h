@@ -28,7 +28,7 @@ along with Capture2Text.  If not, see <http://www.gnu.org/licenses/>.
 // Finds the OCR language of an image without any input from the user:
 // 1. Tesseract's script detection (osd.traineddata) finds the likely scripts.
 // 2. If several scripts are likely, the one that OCR reads with the most confidence is used.
-// 3. If the script has several languages, Windows identifies the language of the text.
+// 3. If the script has several languages, Windows identifies the likely languages of the text.
 class LangDetector
 {
 public:
@@ -47,7 +47,7 @@ public:
 private:
     QStringList detectScripts(PIX *pixs);
     static QStringList getInstalledLangsOfScript(QString script);
-    static QString detectTextLang(QString text, QStringList langs);
+    static QStringList detectTextLangs(QString text, QStringList langs);
 
     QMutex mutex;
     tesseract::TessBaseAPI *osdApi;
