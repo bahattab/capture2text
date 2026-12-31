@@ -243,7 +243,7 @@ QStringList LangDetector::detectTextLangs(QString text, QStringList langs)
 
     if(SUCCEEDED(MappingRecognizeText(services, (LPCWSTR)text.utf16(), text.length(), 0, nullptr, &bag)))
     {
-        if(bag.dwRangesCount > 0)
+        if(bag.dwRangesCount > 0 && bag.prgResultRanges[0].pData != nullptr)
         {
             // Null-separated list of language codes, the most likely one first
             const wchar_t *code = (const wchar_t*)bag.prgResultRanges[0].pData;
@@ -335,17 +335,28 @@ void LangDetector::detect(PIX *pixs, OcrEngine &ocrEngine)
             // language is the one with the most confidence. In others, it is not: Arabic is too confident.
             if(script == "Latin" || script == "Cyrillic")
             {
-                for(const QString &lang : textLangs)
+                // Text in the right language reaches this confidence if it is clear, so do not try more languages
+                const int enoughConfidence = 95;
+                const int maxLangs = 8;
+
+                for(const QString &lang : textLangs.mid(0, maxLangs))
                 {
                     if(lang != bestLang && ocrEngine.setLang(lang))
                     {
                         ocrEngine.performOcr(pixs, false);
 
-                        if(ocrEngine.getConfidence() > bestConfidence)
+                        // The most likely language wins a tie
+                        if(ocrEngine.getConfidence() > bestConfidence
+                                || (lang == textLangs[0] && ocrEngine.getConfidence() == bestConfidence))
                         {
                             bestConfidence = ocrEngine.getConfidence();
                             bestLang = lang;
                         }
+                    }
+
+                    if(bestConfidence >= enoughConfidence)
+                    {
+                        break;
                     }
                 }
             }
